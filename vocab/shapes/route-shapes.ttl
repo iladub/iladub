@@ -16,13 +16,14 @@ route:prefixes
                [ sh:prefix "dec"   ; sh:namespace "https://w3id.org/iladub/dec#"^^xsd:anyURI ] ,
                [ sh:prefix "prov"  ; sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI ] .
 
-#  S1 -- a routing decision is accountable: who, which rung, why, on what evidence.
+#  S1 -- a routing decision is accountable: who, which rung, why, on what evidence. A refusal names a
+#  rung only if an answer was refused; when nothing answered there is no rung to name.
 route:RoutingDecisionShape a sh:NodeShape ;
     sh:targetClass route:BoundaryDecision , route:DoctypeDecision ;
     sh:property [ sh:path dec:decidedBy ; sh:minCount 1 ;
         sh:message "A routing decision must record who decided it (dec:decidedBy)." ] ;
-    sh:property [ sh:path route:rung ; sh:minCount 1 ; sh:maxCount 1 ;
-        sh:message "A routing decision must record exactly one rung (route:rung)." ] ;
+    sh:property [ sh:path route:rung ; sh:maxCount 1 ;
+        sh:message "A routing decision records at most one rung (route:rung)." ] ;
     sh:property [ sh:path dec:rationale ; sh:minCount 1 ;
         sh:or ( [ sh:datatype rdf:langString ] [ sh:datatype xsd:string ] ) ;
         sh:message "A routing decision must record a rationale (plain or language-tagged)." ] ;
@@ -34,6 +35,17 @@ route:RoutingDecisionShape a sh:NodeShape ;
                 $this dec:chosen ?c .
                 FILTER (?c != route:RefusedOption)
                 FILTER NOT EXISTS { $this prov:used ?e }
+            }
+        """ ;
+    ] ;
+    sh:sparql [
+        sh:message "A routing decision that is not refused must record its rung (route:rung)." ;
+        sh:prefixes route:prefixes ;
+        sh:select """
+            SELECT $this WHERE {
+                $this dec:chosen ?c .
+                FILTER (?c != route:RefusedOption)
+                FILTER NOT EXISTS { $this route:rung ?r }
             }
         """ ;
     ] .

@@ -59,6 +59,7 @@ class DoctypeAnswer:
     other_evidence_lines: tuple[int, ...]
     proposed_type: str | None
     admitted_type: str | None
+    confidence: float | None = None   # the proposer's own, for its proposed type; no oracle reads it
 
 
 @dataclass(frozen=True)

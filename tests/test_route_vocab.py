@@ -46,6 +46,50 @@ def test_negative_fails(shape):
     assert MESSAGES[shape] in text.lower(), text
 
 
+HOLON = """
+@prefix route: <https://w3id.org/iladub/route#> .
+@prefix dec:   <https://w3id.org/iladub/dec#> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+@prefix ex:    <https://example.org/router#> .
+ex:l a route:Line .
+ex:a a prov:SoftwareAgent .
+ex:d a route:BoundaryDecision ; route:aboutPage 2 ;
+    dec:optionSpace route:StartsOption , route:RefusedOption ;
+    dec:decidedBy ex:a ; dec:rationale "r" ; %s .
+"""
+ANSWERED = "dec:chosen route:StartsOption ; route:admittedBy route:BoundaryOracle ; prov:used ex:l"
+REFUSED = 'dec:chosen route:RefusedOption ; route:refusalReason "no-admitted-answer"'
+
+
+def _run_holon(tmp_path, body):
+    path = tmp_path / "holon.ttl"
+    path.write_text(HOLON % body, encoding="utf-8")
+    return _run(path)
+
+
+def test_answered_decision_without_a_rung_fails(tmp_path):
+    conforms, text = _run_holon(tmp_path, ANSWERED)
+    assert not conforms
+    assert "must record its rung" in text
+    assert _run_holon(tmp_path, ANSWERED + " ; route:rung route:RuleRung")[0]
+
+
+def test_refusal_nobody_answered_has_no_rung(tmp_path):
+    assert _run_holon(tmp_path, REFUSED)[0]
+
+
+def test_two_rungs_fail_on_a_refusal_too(tmp_path):
+    conforms, text = _run_holon(tmp_path, REFUSED + " ; route:rung route:RuleRung , route:GivenRung")
+    assert not conforms
+    assert "at most one rung" in text
+
+
+def test_model_rung_without_a_model_still_fails_on_a_refusal(tmp_path):
+    conforms, text = _run_holon(tmp_path, REFUSED + " ; route:rung route:HaikuRung")
+    assert not conforms
+    assert "model identifier" in text
+
+
 def test_core_module_is_standalone():
     text = (ONT / "route.ttl").read_text()
     for needle in ("w3id.org/holon", "semanticarts", "edmcouncil"):

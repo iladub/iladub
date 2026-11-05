@@ -89,14 +89,15 @@ def _doctype_json(p: Proposed[DoctypeAnswer]) -> dict:
     return {"kind": a.kind, "party_lines": list(a.party_lines),
             "commitment_lines": list(a.commitment_lines),
             "other_evidence_lines": list(a.other_evidence_lines),
-            "proposed_type": a.proposed_type, "admitted_type": a.admitted_type, "model": p.model}
+            "proposed_type": a.proposed_type, "admitted_type": a.admitted_type,
+            "confidence": a.confidence, "model": p.model}
 
 
 def _doctype_from(d: dict) -> Proposed[DoctypeAnswer]:
     ints = lambda k: tuple(int(i) for i in d.get(k, []))
     return Proposed(DoctypeAnswer(d["kind"], ints("party_lines"), ints("commitment_lines"),
                                   ints("other_evidence_lines"), d.get("proposed_type"),
-                                  d.get("admitted_type")), d["model"])
+                                  d.get("admitted_type"), d.get("confidence")), d["model"])
 
 
 @dataclass
@@ -173,7 +174,8 @@ class BamlProposer:
             r = fn(listing, list(admitted))
             ints = lambda xs: tuple(int(i) for i in xs)
             answer = DoctypeAnswer(_plain(r.kind), ints(r.party_lines), ints(r.commitment_lines),
-                                   ints(r.other_evidence_lines), r.proposed_type, r.admitted_type)
+                                   ints(r.other_evidence_lines), r.proposed_type, r.admitted_type,
+                                   None if r.confidence is None else float(r.confidence))
         except Exception:
             return None
         return Proposed(answer, model)

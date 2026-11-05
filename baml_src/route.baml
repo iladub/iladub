@@ -33,6 +33,7 @@ class DoctypeReading {
   other_evidence_lines int[] @description("when kind is OTHER: numbers of the listed lines that show what kind of document this is")
   proposed_type string? @description("when kind is OTHER: a short name for the kind of document, if you can give one")
   admitted_type string? @description("when kind is OTHER and the document is one of the admitted types: that type's name, exactly as given")
+  confidence float? @description("when you give a proposed_type: 0.0-1.0, how confident you are in it")
 }
 
 function RouteBoundaryHaiku(listing: string, previous_tail: string) -> BoundaryReading {
@@ -40,9 +41,9 @@ function RouteBoundaryHaiku(listing: string, previous_tail: string) -> BoundaryR
   prompt #"
     {{ _.role("user") }}
     Below is one page of a PDF, as numbered lines (number, a tab, the line's text). Above it, for
-    context only, are the last lines of the previous page; those have no numbers and cannot be cited.
+    context only, is the previous page; its lines have no numbers and cannot be cited.
 
-    PREVIOUS PAGE, LAST LINES:
+    PREVIOUS PAGE:
     {{ previous_tail }}
 
     THIS PAGE:
@@ -78,7 +79,7 @@ function RouteDoctypeHaiku(listing: string, admitted_types: string[]) -> Doctype
     - OTHER: it is not a contract. Cite in other_evidence_lines the lines that show what kind of
       document it is (for example a heading naming rules or a notice). If it is one of these admitted
       types, give that name exactly in admitted_type: {{ admitted_types }}. Otherwise you may give a
-      short name in proposed_type. If you cannot cite lines that show what it is, refuse.
+      short name in proposed_type, with your confidence in it from 0.0 to 1.0. If you cannot cite lines that show what it is, refuse.
     - REFUSES: you cannot tell, or the evidence is not there. Refusing is a correct answer. A missing
       party or commitment is a reason to refuse, never a reason to say OTHER.
 

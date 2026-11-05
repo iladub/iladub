@@ -14,7 +14,8 @@ there?" is a membership test on a name, not a judgement; finding it marks both r
 
 Rules hold sha256 only (`route:cueSha`), never line text — templates stay out of git. Line ids in a
 reproduced answer are positions in the list passed in, counted from 0, as the oracles read them.
-Write-back is never called on a held-out PDF (the router, Task 6, enforces).
+Whether to write back is the caller's `learn` flag: the router sees neither a file name nor the truth,
+so it cannot tell a held-out PDF. Keeping `learn` off on held-out PDFs is the held-out runner's (Task 9).
 """
 from __future__ import annotations
 

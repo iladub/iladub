@@ -4,8 +4,8 @@ No decision about a page is made in this file. Each is classed (CLAUDE.md § 8):
 
 NEURAL — Q-boundary and Q-doctype. A model proposes (proposers.py), an oracle disposes.
 AXIOM — every admission (oracle.check_*, route-boundary.rq, route-checklist.rq), every rule firing
-(rules.py and its queries), and what may cross (route-shapes.ttl, dec-shapes.ttl; a non-conforming
-graph raises, the producer-side guard of CLAUDE.md § "Producer-side guards").
+(rules.py and its queries), and what may cross (route-shapes.ttl, dec-shapes.ttl, iladub-shapes.ttl; a
+non-conforming graph raises, the producer-side guard of CLAUDE.md § "Producer-side guards").
 PROCEDURAL — decidable exact computation, irreducible because it only follows answers already
 disposed: climbing the ladder in order, cutting extents at the admitted starts, withdrawing a start
 the split oracle refused, and writing the holons. There is no tolerance and no constant here. Raw
@@ -15,15 +15,20 @@ CALLS, each a refusal over a guess (a refusal is not wrong, spec § 6 B3):
 - A refused page means nobody knows whether a document starts on it, so from there to the PDF's end
   no extent is asserted. One document with no extent stands for that tail, and its later pages are
   not put to the proposers, since no answer could assert anything: each is refused as
-  `boundary-refused`, the same reason its document carries.
+  `boundary-refused`, the same reason its document carries. The extent before that page keeps its
+  start and its type but gets no end: the refused page may have continued it (spec § 6 B3).
 - A start the split oracle refuses is withdrawn: its page's holon becomes a refusal, and that line is
   asserted nowhere, neither as the next document's start nor as the previous one's end. The two
   documents stay two (merging would assert a continuation nobody answered), both refused.
 - A document whose type was already refused keeps that reason through a failed split; a holon has
   exactly one reason (S3), and this one says why the split failed.
 - `previous_tail` is the previous lined page whole: any shorter tail is a line count to tune.
-- A refusal the ladder never put to a model has no model to name (S2), so it sits on the rule rung,
-  the ladder's floor. The rung of a refusal says where the ladder stopped, not who decided a type.
+- A refusal carries the rung of the last answer the oracle refused. When nothing answered it carries
+  no rung and its rationale says so, so a model outage never reads as a rule refusing.
+- A `route:ProposedType` needs what `iladub:CandidateConceptShape` needs, confidence included, and only
+  the proposer can report that. Absent or outside [0,1] means no candidate (never clamped); the "not a
+  contract" stands, a label not being needed to assert it. Its `iladub:surfaceText` is the one place a
+  line's text enters the graph: the trace is gitignored, and no rationale, rule or reading carries it.
 
 Nothing is written back until the split oracle has run and the graph has crossed the membrane; rule
 answers and withdrawn answers are never written back. The router reads the PDF's bytes and never its
@@ -39,20 +44,25 @@ from typing import Callable
 from urllib.parse import quote
 
 from pyshacl import validate
-from rdflib import Graph, Literal, RDF, RDFS, URIRef
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 from rdflib.namespace import PROV, XSD
 
-from iladub.route.lines import ROUTE, Line, extract_lines, line_iri, lines_graph
+from iladub.route.lines import ROUTE, Line, _decimal, extract_lines, line_iri, lines_graph
 from iladub.route.oracle import (DEC, BoundaryAnswer, DoctypeAnswer, check_boundary_local,
                                  check_boundary_split, check_doctype)
 from iladub.route.proposers import Proposer, listing
 from iladub.route.rules import rule_boundary, rule_doctype, write_back_boundary, write_back_doctype
 
-_VOCAB = Path(__file__).resolve().parents[3] / "vocab"
-_ONTOLOGIES = (_VOCAB / "ontology" / "route.ttl", _VOCAB / "ontology" / "dec.ttl")
-_SHAPES = (_VOCAB / "shapes" / "route-shapes.ttl", _VOCAB / "shapes" / "dec-shapes.ttl")
+ILADUB = Namespace("https://w3id.org/iladub#")
 
-# Proposer client -> rung. An unknown client raises: it is configuration, not a reading.
+_VOCAB = Path(__file__).resolve().parents[3] / "vocab"
+_ONTOLOGIES = (_VOCAB / "ontology" / "route.ttl", _VOCAB / "ontology" / "dec.ttl",
+               _VOCAB / "ontology" / "iladub.ttl")
+_SHAPES = (_VOCAB / "shapes" / "route-shapes.ttl", _VOCAB / "shapes" / "dec-shapes.ttl",
+           _VOCAB / "shapes" / "iladub-shapes.ttl")
+_ALIGNMENT = _VOCAB / "ontology" / "route-align.ttl"
+
+# Proposer client -> rung. An unknown client raises before it is asked: configuration, not a reading.
 _MODEL_RUNG = {"RouterHaiku": ROUTE.HaikuRung, "RouterJev": ROUTE.JevRung}
 
 _BOUNDARY_SPACE = (ROUTE.StartsOption, ROUTE.ContinuesOption, ROUTE.RefusedOption)
@@ -76,23 +86,28 @@ class MembraneRefusal(ValueError):
 @dataclass(frozen=True)
 class _Reading:
     """Where the ladder stopped. `answer` is None when no answer was admitted; `rung` and `model` then
-    name the last rung that answered, or the rule rung if none did."""
+    name the last answer the oracle refused, and `rung` is None when nothing answered."""
     answer: BoundaryAnswer | DoctypeAnswer | None
-    rung: URIRef
+    rung: URIRef | None
     model: str | None
+
+
+_NOBODY = _Reading(None, None, None)
 
 
 def _climb(from_rule, proposers: list[Proposer], ask: Callable, admits: Callable) -> _Reading:
     """Rule, then each proposer in order; the first answer its oracle admits is kept. A rule proposes
     like a model does, so its answer goes through the same oracle."""
-    if from_rule is not None and admits(from_rule):
-        return _Reading(from_rule, ROUTE.RuleRung, None)
-    last = _Reading(None, ROUTE.RuleRung, None)
+    last = _NOBODY
+    if from_rule is not None:
+        if admits(from_rule):
+            return _Reading(from_rule, ROUTE.RuleRung, None)
+        last = _Reading(None, ROUTE.RuleRung, None)
     for proposer in proposers:
+        rung = _MODEL_RUNG[proposer.client]
         got = ask(proposer)
         if got is None:
             continue
-        rung = _MODEL_RUNG[proposer.client]
         if admits(got.answer):
             return _Reading(got.answer, rung, got.model)
         last = _Reading(None, rung, got.model)
@@ -107,8 +122,29 @@ def _ats(lines: list[Line]) -> str:
     return ", ".join(_at(ln) for ln in lines)
 
 
+def _source(reading: _Reading) -> str:
+    return reading.model or "a written-back rule"
+
+
 def _who(reading: _Reading) -> str:
-    return f"decided by {reading.model}" if reading.model else "decided by a written-back rule"
+    return f"decided by {_source(reading)}"
+
+
+def _no_admission(reading: _Reading, oracle: str) -> str:
+    if reading.rung is None:
+        return "no rule and no proposer answered"
+    return f"the {oracle} did not admit the answer from {_source(reading)}"
+
+
+def _is_confidence(x: float | None) -> bool:
+    """Decidable exact arithmetic; NaN fails both comparisons."""
+    return x is not None and 0 <= x <= 1
+
+
+def _gist_anchor() -> URIRef:
+    """`route:Document`'s superclass as the alignment module states it; no gist IRI lives in Python."""
+    (anchor,) = Graph().parse(_ALIGNMENT, format="turtle").objects(ROUTE.Document, RDFS.subClassOf)
+    return anchor
 
 
 def _doctype_lines(answer: DoctypeAnswer, extent: list[Line]) -> list[Line]:
@@ -143,10 +179,10 @@ class _Trace:
     def line(self, line: Line) -> URIRef:
         return line_iri(self.sha, line)
 
-    def _agent(self, reading: _Reading, chosen: URIRef) -> URIRef:
+    def _agent(self, reading: _Reading) -> URIRef:
         if reading.model:
             agent = URIRef(f"urn:iladub:route:agent:{quote(reading.model, safe='')}")
-        elif reading.answer is not None and chosen != ROUTE.RefusedOption:
+        elif reading.rung == ROUTE.RuleRung:
             agent = _RULES_AGENT
         else:
             agent = _ROUTER_AGENT
@@ -158,11 +194,12 @@ class _Trace:
                reason: str | None = None) -> None:
         g = self.g
         g.add((iri, RDF.type, cls))
-        g.add((iri, ROUTE.rung, reading.rung))
+        if reading.rung is not None:
+            g.add((iri, ROUTE.rung, reading.rung))
         for option in space:
             g.add((iri, DEC.optionSpace, option))
         g.add((iri, DEC.chosen, chosen))
-        g.add((iri, DEC.decidedBy, self._agent(reading, chosen)))
+        g.add((iri, DEC.decidedBy, self._agent(reading)))
         g.add((iri, DEC.rationale, Literal(rationale)))
         if reading.model:
             g.add((iri, ROUTE.modelId, Literal(reading.model)))
@@ -203,11 +240,22 @@ class _Trace:
             self.g.add((doc, RDF.type, ROUTE.ContractDocument))
         elif answer.admitted_type is not None:
             self.g.add((doc, RDF.type, ROUTE[answer.admitted_type]))
-        elif answer.proposed_type is not None:
-            proposed = URIRef(f"{self.base}:proposed:{order}")
-            self.g.add((proposed, RDF.type, ROUTE.ProposedType))
-            self.g.add((proposed, RDFS.label, Literal(answer.proposed_type)))
-            self.g.add((proposed, ROUTE.proposedFor, doc))
+        elif answer.proposed_type is not None and _is_confidence(answer.confidence):
+            self._proposed_type(doc, order, reading, extent)
+
+    def _proposed_type(self, doc: URIRef, order: int, reading: _Reading, extent: list[Line]) -> None:
+        answer, g = reading.answer, self.g
+        proposed = URIRef(f"{self.base}:proposed:{order}")
+        g.add((proposed, RDF.type, ROUTE.ProposedType))
+        g.add((proposed, RDFS.label, Literal(answer.proposed_type)))
+        g.add((proposed, ROUTE.proposedFor, doc))
+        g.add((proposed, ILADUB.surfaceText, Literal(extent[answer.other_evidence_lines[0]].text)))
+        g.add((proposed, ILADUB.suggestedAnchor, _gist_anchor()))
+        g.add((proposed, ILADUB.suggestedBy, self._agent(reading)))
+        g.add((proposed, ILADUB.confidence, _decimal(answer.confidence)))
+        g.add((proposed, ILADUB.status, ILADUB.proposed))
+        for i in answer.other_evidence_lines:
+            g.add((proposed, ILADUB.fromRegion, self.line(extent[i])))
 
 
 def _check_membrane(g: Graph) -> None:
@@ -225,7 +273,7 @@ def _check_membrane(g: Graph) -> None:
 
 def _no_text_layer(pdf_sha: str) -> Graph:
     trace = _Trace(pdf_sha, [])
-    trace.boundary(1, ROUTE.RefusedOption, _Reading(None, ROUTE.RuleRung, None), [],
+    trace.boundary(1, ROUTE.RefusedOption, _NOBODY, [],
                    "refused: no page of the PDF has a line of text", reason=_NO_TEXT)
     return trace.g
 
@@ -260,7 +308,7 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
         if answer is None:
             refused_at = k
             trace.boundary(page[0].page, ROUTE.RefusedOption, reading, [],
-                           f"refused: no answer passed the boundary oracle for page {page[0].page}",
+                           f"refused: page {page[0].page}: {_no_admission(reading, 'boundary oracle')}",
                            reason=_NO_ANSWER)
             break
         if answer.verdict == "STARTS":
@@ -276,7 +324,7 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
                            oracle=ROUTE.BoundaryOracle)
     if refused_at is not None:
         for page in pages[refused_at + 1:]:
-            trace.boundary(page[0].page, ROUTE.RefusedOption, _Reading(None, ROUTE.RuleRung, None), [],
+            trace.boundary(page[0].page, ROUTE.RefusedOption, _NOBODY, [],
                            f"refused: page {pages[refused_at][0].page} was refused, so no extent is "
                            f"asserted from there; page {page[0].page} was not asked",
                            reason=_BOUNDARY_REFUSED)
@@ -310,17 +358,19 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
                            f"{_who(reading)}; admitted by the boundary oracle",
                            oracle=ROUTE.BoundaryOracle)
 
-    # The documents. A start or an end is asserted only if the start that makes it survived.
+    # The documents. A start is asserted only if it survived. An end only if what makes it survived: the
+    # next start, or, for the last extent, the PDF's end with no refused page in between.
     for k, (extent, reading) in enumerate(zip(extents, doctypes)):
         order = k + 1
         doc = trace.document(order)
         if k not in withdrawn:
             trace.g.add((doc, ROUTE.startsAt, trace.line(extent[0])))
-        if k + 1 not in withdrawn:
+        before_refused_page = refused_at is not None and k == len(extents) - 1
+        if k + 1 not in withdrawn and not before_refused_page:
             trace.g.add((doc, ROUTE.endsAt, trace.line(extent[-1])))
         if reading.answer is None:
             trace.doctype(doc, order, ROUTE.RefusedOption, reading, [],
-                          f"refused: no answer passed the contract checklist for the document at {_at(extent[0])}",
+                          f"refused: the document at {_at(extent[0])}: {_no_admission(reading, 'contract checklist')}",
                           reason=_NO_ANSWER)
         elif k in withdrawn or k + 1 in withdrawn:
             trace.doctype(doc, order, ROUTE.RefusedOption, reading, _doctype_lines(reading.answer, extent),
@@ -331,7 +381,7 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
             trace.admitted_doctype(doc, order, reading, extent)
     if refused_at is not None:
         order = len(extents) + 1
-        trace.doctype(trace.document(order), order, ROUTE.RefusedOption, _Reading(None, ROUTE.RuleRung, None), [],
+        trace.doctype(trace.document(order), order, ROUTE.RefusedOption, _NOBODY, [],
                       f"refused: page {pages[refused_at][0].page} was refused, so this stands for everything "
                       "from there to the end of the PDF, with no extent",
                       reason=_BOUNDARY_REFUSED)

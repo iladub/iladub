@@ -1,4 +1,5 @@
 """The router: ladder, extents, trace (document-router plan, Task 6). No model is ever called here."""
+import hashlib
 import io
 import os
 import subprocess
@@ -7,8 +8,8 @@ from pathlib import Path
 
 import pytest
 from pyshacl import validate
-from rdflib import Graph, Literal, RDF, RDFS, URIRef
-from rdflib.namespace import PROV
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
+from rdflib.namespace import PROV, XSD
 
 pytest.importorskip("pypdfium2")
 canvas = pytest.importorskip("reportlab.pdfgen.canvas")
@@ -57,11 +58,15 @@ def _starts_at(text):
     return answer
 
 
+ILADUB = Namespace("https://w3id.org/iladub#")
+RULES_AGENT = URIRef("urn:iladub:route:agent:rules")
+
+
 def _read_doctype(listing, admitted):
     """Reads what a person would: a heading of another kind, or the parties and a commitment."""
     ids = _ids(listing)
     if HEADING in ids:
-        return DoctypeAnswer("OTHER", (), (), (ids[HEADING],), "sampling rules", None)
+        return DoctypeAnswer("OTHER", (), (), (ids[HEADING],), "sampling rules", None, 0.8)
     for party_a, party_b, commitment in ((SELLER, BUYER, DELIVER), (SELLER2, BUYER2, DELIVER2)):
         if party_a in ids:
             return DoctypeAnswer("CONTRACT", (ids[party_a], ids[party_b]), (ids[commitment],), (), None, None)
@@ -262,6 +267,7 @@ def test_scan_refuses_whole_pdf():
     (holon,) = list(g.subjects(RDF.type, ROUTE.BoundaryDecision))
     assert g.value(holon, DEC.chosen) == ROUTE.RefusedOption
     assert g.value(holon, ROUTE.refusalReason) == Literal("no-text-layer")
+    assert g.value(holon, ROUTE.rung) is None
     assert _docs(g) == []
     assert list(g.subjects(RDF.type, ROUTE.DoctypeDecision)) == []
     assert list(g.subjects(RDF.type, ROUTE.Line)) == []
@@ -280,7 +286,9 @@ def test_refused_page_stops_extents_there():
     g = _route(_pdf(pages), [Fake(boundary=boundary)])
     first, tail = _docs(g)
     assert (first, RDF.type, ROUTE.ContractDocument) in g
-    assert _at(g, g.value(first, ROUTE.endsAt)) == (2, 0)
+    # The refused page may have continued it: its start and type stand, its end is not known.
+    assert _at(g, g.value(first, ROUTE.startsAt)) == (1, 0)
+    assert g.value(first, ROUTE.endsAt) is None
     assert g.value(tail, ROUTE.startsAt) is None and g.value(tail, ROUTE.endsAt) is None
     t = _doctype(g, tail)
     assert g.value(t, DEC.chosen) == ROUTE.RefusedOption
@@ -289,6 +297,10 @@ def test_refused_page_stops_extents_there():
     assert g.value(_boundary(g, 3), ROUTE.refusalReason) == Literal("no-admitted-answer")
     assert g.value(_boundary(g, 4), ROUTE.refusalReason) == Literal("boundary-refused")
     assert g.value(_boundary(g, 4), ROUTE.modelId) is None
+    # Nothing answered, so no rung names itself, and the rationale says who did not answer.
+    for holon in (_boundary(g, 3), _boundary(g, 4), t):
+        assert g.value(holon, ROUTE.rung) is None
+    assert "no rule and no proposer answered" in str(g.value(_boundary(g, 3), DEC.rationale))
 
 
 def test_off_page_answer_is_refused_and_the_next_proposer_is_asked():
@@ -307,6 +319,18 @@ def test_no_admitted_answer_refuses_the_page_naming_the_last_model():
     assert g.value(p2, DEC.chosen) == ROUTE.RefusedOption
     assert g.value(p2, ROUTE.modelId) == Literal("wild")
     assert g.value(p2, ROUTE.rung) == ROUTE.HaikuRung
+    assert "the boundary oracle did not admit the answer from wild" in str(g.value(p2, DEC.rationale))
+
+
+def test_model_outage_is_not_a_rule_refusal():
+    silent = Fake(boundary=lambda listing, tail: None, doctype=lambda listing, admitted: None)
+    g = _route(_pdf(CONTRACT_2P), [silent])
+    (doc, _tail) = _docs(g)
+    for holon in (_boundary(g, 2), _doctype(g, doc)):
+        assert g.value(holon, DEC.chosen) == ROUTE.RefusedOption
+        assert g.value(holon, ROUTE.rung) is None
+        assert g.value(holon, DEC.decidedBy) != RULES_AGENT
+        assert "no rule and no proposer answered" in str(g.value(holon, DEC.rationale))
 
 
 def test_contract_without_second_party_is_refused_not_other():
@@ -373,6 +397,35 @@ def test_rule_answer_is_disposed_by_the_oracle():
     assert g.value(_doctype(g, doc), ROUTE.rung) == ROUTE.HaikuRung
 
 
+def test_refused_rule_answer_stays_on_the_rule_rung():
+    rules = Graph()
+    pages = [[SELLER, BUYER, DELIVER]]
+    write_back_doctype(DoctypeAnswer("CONTRACT", (0,), (2,), (), None, None), extract_lines(_pdf(pages)), rules)
+    g = _route(_pdf(pages), [], rules=rules)
+    t = _doctype(g, _docs(g)[0])
+    assert g.value(t, DEC.chosen) == ROUTE.RefusedOption
+    assert g.value(t, ROUTE.rung) == ROUTE.RuleRung
+    assert g.value(t, DEC.decidedBy) == RULES_AGENT
+    assert "did not admit the answer from a written-back rule" in str(g.value(t, DEC.rationale))
+
+
+def test_withdrawn_rule_answer_says_a_rule_decided_in_both_places():
+    lines = extract_lines(_pdf(SAME_KIND))
+    first, second = [ln for ln in lines if ln.page == 1], [ln for ln in lines if ln.page == 2]
+    rules = Graph()
+    write_back_boundary(BoundaryAnswer("STARTS", 0, (0,)), second, rules)
+    for extent in (first, second):
+        write_back_doctype(DoctypeAnswer("CONTRACT", (0, 1), (2,), (), None, None), extent, rules)
+    g = _route(_pdf(SAME_KIND), [Untouchable()], rules=rules)
+    withdrawn = _boundary(g, 2)
+    assert g.value(withdrawn, ROUTE.refusalReason) == Literal("split-refused")
+    assert g.value(withdrawn, DEC.decidedBy) == RULES_AGENT
+    assert "a written-back rule" in str(g.value(withdrawn, DEC.rationale))
+    (doc, _second) = _docs(g)
+    assert g.value(_doctype(g, doc), DEC.decidedBy) == RULES_AGENT
+    assert "a written-back rule" in str(g.value(_doctype(g, doc), DEC.rationale))
+
+
 def test_learn_false_never_writes_rules():
     rules = Graph()
     _route(_pdf(CONTRACT_2P), [Fake()], rules=rules, learn=False)
@@ -407,6 +460,131 @@ def test_learn_never_writes_what_the_split_withdrew():
     assert len(list(rules.subjects(RDF.type, ROUTE.BoundaryRule))) == 1
 
 
+def _starts_at_any(*texts):
+    def answer(listing, tail):
+        ids = _ids(listing)
+        for text in texts:
+            if text in ids:
+                return BoundaryAnswer("STARTS", ids[text], (ids[text],))
+        return BoundaryAnswer("CONTINUES", None, (0,))
+    return answer
+
+
+def test_chain_with_one_withdrawn_and_one_surviving_start():
+    """Contract | contract | rules: the first start fails the split (same kind, no restart), the second
+    passes (kinds differ). Doc 2 loses its start and keeps the end the survivor gives it."""
+    pages = [[SELLER, BUYER, DELIVER], [SELLER2, BUYER2, DELIVER2], [HEADING, "Rule 1"]]
+    rules = Graph()
+    g = _route(_pdf(pages), [Fake(boundary=_starts_at_any(SELLER2, HEADING))], rules=rules, learn=True)
+    one, two, three = _docs(g)
+    assert _at(g, g.value(one, ROUTE.startsAt)) == (1, 0) and g.value(one, ROUTE.endsAt) is None
+    assert g.value(two, ROUTE.startsAt) is None and _at(g, g.value(two, ROUTE.endsAt)) == (2, 2)
+    assert _at(g, g.value(three, ROUTE.startsAt)) == (3, 0) and _at(g, g.value(three, ROUTE.endsAt)) == (3, 1)
+    for doc in (one, two):
+        assert g.value(_doctype(g, doc), ROUTE.refusalReason) == Literal("split-refused")
+    assert g.value(_doctype(g, three), DEC.chosen) == ROUTE.NotAContractOption
+    assert g.value(_boundary(g, 2), ROUTE.refusalReason) == Literal("split-refused")
+    assert g.value(_boundary(g, 3), DEC.chosen) == ROUTE.StartsOption
+    # Write-back keeps only the survivor: its start and its type.
+    heading_sha = hashlib.sha256(HEADING.encode("utf-8")).hexdigest()
+    (boundary_rule,) = list(rules.subjects(RDF.type, ROUTE.BoundaryRule))
+    assert rules.value(boundary_rule, ROUTE.cueSha) == Literal(heading_sha)
+    assert rules.value(boundary_rule, ROUTE.verdict) == ROUTE.StartsOption
+    (doctype_rule,) = list(rules.subjects(RDF.type, ROUTE.DoctypeRule))
+    assert rules.value(doctype_rule, ROUTE.verdict) == ROUTE.NotAContractOption
+
+
+def test_refused_tail_after_an_admitted_start():
+    def boundary(listing, tail):
+        return None if "Page three" in listing else _starts_at(HEADING)(listing, tail)
+    pages = [[SELLER, BUYER, DELIVER], [HEADING, "Rule 1"], ["Page three"]]
+    g = _route(_pdf(pages), [Fake(boundary=boundary)])
+    one, two, tail = _docs(g)
+    assert _at(g, g.value(one, ROUTE.endsAt)) == (1, 2)
+    assert (one, RDF.type, ROUTE.ContractDocument) in g
+    assert _at(g, g.value(two, ROUTE.startsAt)) == (2, 0) and g.value(two, ROUTE.endsAt) is None
+    assert g.value(_doctype(g, two), DEC.chosen) == ROUTE.NotAContractOption
+    assert g.value(tail, ROUTE.startsAt) is None
+    assert g.value(_doctype(g, tail), ROUTE.refusalReason) == Literal("boundary-refused")
+
+
+def test_mid_page_withdrawn_start():
+    """The split sees the page cut at the proposed line; once withdrawn that line is asserted nowhere."""
+    pages = [[SELLER, BUYER, DELIVER], ["Last clause", SELLER2, BUYER2, DELIVER2]]
+    fake = Fake(boundary=_starts_at(SELLER2))
+    g = _route(_pdf(pages), [fake])
+    one, two = _docs(g)
+    assert fake.doctype_calls[1][0].startswith(f"0\t{SELLER2}")
+    assert "Last clause" in fake.doctype_calls[0][0]
+    assert g.value(one, ROUTE.endsAt) is None and g.value(two, ROUTE.startsAt) is None
+    assert _at(g, g.value(two, ROUTE.endsAt)) == (2, 3)
+    withdrawn = _boundary(g, 2)
+    assert g.value(withdrawn, ROUTE.refusalReason) == Literal("split-refused")
+    assert [_at(g, u) for u in g.objects(withdrawn, PROV.used)] == [(2, 1)]
+    assert list(g.subjects(RDF.type, ROUTE.ContractDocument)) == []
+
+
+def _shapes(*names):
+    shapes = Graph()
+    for name in names:
+        shapes.parse(REPO / "vocab" / "shapes" / name, format="turtle")
+    return shapes
+
+
+def _inferable(g):
+    data = Graph()
+    data += g
+    for name in ("route.ttl", "dec.ttl", "iladub.ttl"):
+        data.parse(REPO / "vocab" / "ontology" / name, format="turtle")
+    return data
+
+
+def test_proposed_type_is_a_conforming_candidate():
+    g = _route(_pdf([["Preamble", HEADING, "Rule 1"]]), [Fake()])
+    (proposed,) = list(g.subjects(RDF.type, ROUTE.ProposedType))
+    assert g.value(proposed, ILADUB.surfaceText) == Literal(HEADING)
+    align = Graph().parse(REPO / "vocab" / "ontology" / "route-align.ttl", format="turtle")
+    assert g.value(proposed, ILADUB.suggestedAnchor) == align.value(ROUTE.Document, RDFS.subClassOf)
+    assert g.value(proposed, ILADUB.suggestedBy) == g.value(_doctype(g, _docs(g)[0]), DEC.decidedBy)
+    assert g.value(proposed, ILADUB.confidence) == Literal("0.8", datatype=XSD.decimal)
+    assert g.value(proposed, ILADUB.status) == ILADUB.proposed
+    assert [_at(g, r) for r in g.objects(proposed, ILADUB.fromRegion)] == [(1, 1)]
+    conforms, _, text = validate(_inferable(g), shacl_graph=_shapes("iladub-shapes.ttl"),
+                                 inference="rdfs", advanced=True)
+    assert conforms, text
+    # The shape does bite here: the same node without its confidence fails it.
+    g.remove((proposed, ILADUB.confidence, None))
+    assert not validate(_inferable(g), shacl_graph=_shapes("iladub-shapes.ttl"),
+                        inference="rdfs", advanced=True)[0]
+
+
+def test_router_source_holds_no_gist_iri():
+    assert "semanticarts" not in (REPO / "src" / "iladub" / "route" / "router.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("confidence", [None, -0.1, 1.5, float("nan"), float("inf")])
+def test_no_usable_confidence_no_candidate_but_the_negative_stands(confidence):
+    fake = Fake(doctype=lambda listing, admitted: DoctypeAnswer("OTHER", (), (), (0,), "rules", None, confidence))
+    g = _route(_pdf([[HEADING]]), [fake])
+    assert list(g.subjects(RDF.type, ROUTE.ProposedType)) == []
+    assert list(g.subjects(RDF.type, ILADUB.CandidateConcept)) == []
+    assert list(g.objects(None, ILADUB.confidence)) == []
+    assert g.value(_doctype(g, _docs(g)[0]), DEC.chosen) == ROUTE.NotAContractOption
+
+
+@pytest.mark.parametrize("confidence", [0, 1, 0.0, 1.0])
+def test_the_ends_of_the_range_are_confidences(confidence):
+    fake = Fake(doctype=lambda listing, admitted: DoctypeAnswer("OTHER", (), (), (0,), "rules", None, confidence))
+    assert len(list(_route(_pdf([[HEADING]]), [fake]).subjects(RDF.type, ROUTE.ProposedType))) == 1
+
+
+def test_no_label_no_candidate_but_the_negative_stands():
+    fake = Fake(doctype=lambda listing, admitted: DoctypeAnswer("OTHER", (), (), (0,), None, None, 0.8))
+    g = _route(_pdf([[HEADING]]), [fake])
+    assert list(g.subjects(RDF.type, ROUTE.ProposedType)) == []
+    assert g.value(_doctype(g, _docs(g)[0]), DEC.chosen) == ROUTE.NotAContractOption
+
+
 def test_output_conforms_to_membrane():
     """Independently of the router's own guard: every outcome together, one graph per PDF."""
     outcomes = [
@@ -417,15 +595,9 @@ def test_output_conforms_to_membrane():
         _route(_pdf([[]]), []),
         _route(_pdf(CONTRACT_2P), [Untouchable()], rules=_rules_for(CONTRACT_2P)),
     ]
-    shapes = Graph()
-    for name in ("route-shapes.ttl", "dec-shapes.ttl"):
-        shapes.parse(REPO / "vocab" / "shapes" / name, format="turtle")
+    shapes = _shapes("route-shapes.ttl", "dec-shapes.ttl", "iladub-shapes.ttl")
     for g in outcomes:
-        data = Graph()
-        data += g
-        for name in ("route.ttl", "dec.ttl"):
-            data.parse(REPO / "vocab" / "ontology" / name, format="turtle")
-        conforms, _, text = validate(data, shacl_graph=shapes, inference="rdfs", advanced=True)
+        conforms, _, text = validate(_inferable(g), shacl_graph=shapes, inference="rdfs", advanced=True)
         assert conforms, text
 
 
@@ -438,16 +610,41 @@ def test_nonconforming_output_raises_and_teaches_nothing(monkeypatch):
     assert len(rules) == 0
 
 
+def test_router_guard_applies_the_candidate_shape(monkeypatch):
+    """The router's own membrane, not only the test's: a candidate out of range raises."""
+    monkeypatch.setattr(R, "_decimal", lambda x: Literal("1.5", datatype=XSD.decimal))
+    with pytest.raises(R.MembraneRefusal, match="confidence in"):
+        _route(_pdf([[HEADING]]), [Fake()])
+
+
 def test_unknown_client_raises():
     with pytest.raises(KeyError):
         _route(_pdf(CONTRACT_2P), [Fake(client="RouterNobody")])
 
 
+@pytest.mark.parametrize("pages", [CONTRACT_2P, CONTRACT_2P[:1]], ids=["boundary", "doctype"])
+def test_unknown_client_raises_even_with_no_answer_to_give(pages):
+    """A misconfigured proposer with no recording answers None; that must not read as a refusal."""
+    silent = Fake(boundary=lambda listing, tail: None, doctype=lambda listing, admitted: None,
+                  client="RouterNobody")
+    with pytest.raises(KeyError):
+        _route(_pdf(pages), [silent])
+
+
 def test_no_page_text_in_output():
+    """A contract and a rules document, learning on. The candidate's surface text is the one place a
+    line's text enters the trace (ruled, fix round 1); no rationale and no rule carries any."""
     pages = [[SELLER, BUYER, DELIVER], [HEADING, "Rule 1"]]
-    ttl = _route(_pdf(pages), [Fake(boundary=_starts_at(HEADING))]).serialize(format="turtle")
+    rules = Graph()
+    g = _route(_pdf(pages), [Fake(boundary=_starts_at(HEADING))], rules=rules, learn=True)
+    assert [str(o) for s, o in g.subject_objects(ILADUB.surfaceText)] == [HEADING]
+    g.remove((None, ILADUB.surfaceText, None))
+    ttl = g.serialize(format="turtle")
+    written = rules.serialize(format="turtle")
+    assert len(rules) > 0
     for text in (SELLER, BUYER, DELIVER, HEADING, "Rule 1"):
         assert text not in ttl
+        assert text not in written
 
 
 # --- the CLI ---------------------------------------------------------------------------------------

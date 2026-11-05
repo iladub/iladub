@@ -137,12 +137,27 @@ def test_baml_proposer_converts_a_reading(monkeypatch):
 
     b = NS(RouteBoundaryHaiku=lambda l, t: NS(verdict=V.STARTS, start_line=2, evidence_lines=[2]),
            RouteDoctypeHaiku=lambda l, a: NS(kind=K.OTHER, party_lines=[], commitment_lines=[],
-                                              other_evidence_lines=[3], proposed_type="t", admitted_type=None))
+                                              other_evidence_lines=[3], proposed_type="t", admitted_type=None,
+                                              confidence=0.7))
     prop = P.BamlProposer("RouterHaiku")
     monkeypatch.setattr(prop, "_fn", lambda stem: getattr(b, stem + "Haiku"))
     assert prop.boundary("l", "t") == P.Proposed(BoundaryAnswer("STARTS", 2, (2,)), "claude-haiku-5-5")
     got = prop.doctype("l", ["x"])
     assert got.answer.kind == "OTHER" and type(got.answer.kind) is not K and got.answer.other_evidence_lines == (3,)
+    assert got.answer.confidence == 0.7
+
+
+def test_confidence_survives_recording_and_is_none_when_absent(tmp_path, monkeypatch):
+    monkeypatch.setenv("ILADUB_RECORD_READINGS", "1")
+
+    class Live(FakeLive):
+        def doctype(self, listing, admitted):
+            return P.Proposed(DoctypeAnswer("OTHER", (), (), (0,), "t", None, 0.7), "live-model")
+
+    assert P.RecordedProposer(Live(), "RouterHaiku", tmp_path).doctype(LISTING, []).answer.confidence == 0.7
+    assert P.RecordedProposer(None, "RouterHaiku", tmp_path).doctype(LISTING, []).answer.confidence == 0.7
+    (tmp_path / f"{P.doctype_key('RouterHaiku', ['x'], LISTING)}.json").write_text(json.dumps(DOCTYPE_JSON), encoding="utf-8")
+    assert P.RecordedProposer(None, "RouterHaiku", tmp_path).doctype(LISTING, ["x"]).answer.confidence is None
 
 
 def test_live_failure_is_no_answer_and_records_nothing(tmp_path, monkeypatch):
@@ -172,7 +187,8 @@ def test_generated_reading_types_declare_the_fields_the_conversion_reads():
     types = pytest.importorskip("baml_client.types")
     assert set(types.BoundaryReading.model_fields) == {"verdict", "start_line", "evidence_lines"}
     assert set(types.DoctypeReading.model_fields) == {
-        "kind", "party_lines", "commitment_lines", "other_evidence_lines", "proposed_type", "admitted_type"}
+        "kind", "party_lines", "commitment_lines", "other_evidence_lines", "proposed_type", "admitted_type",
+        "confidence"}
 
 
 def test_config_errors_raise_rather_than_read_as_no_answer():

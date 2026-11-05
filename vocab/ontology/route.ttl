@@ -192,7 +192,7 @@ route:aboutDocument a owl:ObjectProperty ;
 
 route:rung a owl:ObjectProperty ;
     rdfs:label "rung"@en ; rdfs:domain dec:DecisionHolon ; rdfs:range route:Rung ;
-    rdfs:comment "The rung of the ladder that decided."@en .
+    rdfs:comment "The rung of the ladder that decided. On a refusal, the rung whose answer was last refused; absent when nothing answered."@en .
 
 route:modelId a owl:DatatypeProperty ;
     rdfs:label "model id"@en ; rdfs:domain dec:DecisionHolon ; rdfs:range xsd:string ;
