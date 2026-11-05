@@ -542,7 +542,7 @@ def _inferable(g):
 def test_proposed_type_is_a_conforming_candidate():
     g = _route(_pdf([["Preamble", HEADING, "Rule 1"]]), [Fake()])
     (proposed,) = list(g.subjects(RDF.type, ROUTE.ProposedType))
-    assert g.value(proposed, ILADUB.surfaceText) == Literal(HEADING)
+    assert g.value(proposed, ILADUB.surfaceText) == Literal("sampling rules")   # the label, never the line
     align = Graph().parse(REPO / "vocab" / "ontology" / "route-align.ttl", format="turtle")
     assert g.value(proposed, ILADUB.suggestedAnchor) == align.value(ROUTE.Document, RDFS.subClassOf)
     assert g.value(proposed, ILADUB.suggestedBy) == g.value(_doctype(g, _docs(g)[0]), DEC.decidedBy)
@@ -632,13 +632,11 @@ def test_unknown_client_raises_even_with_no_answer_to_give(pages):
 
 
 def test_no_page_text_in_output():
-    """A contract and a rules document, learning on. The candidate's surface text is the one place a
-    line's text enters the trace (ruled, fix round 1); no rationale and no rule carries any."""
+    """A contract and a rules document, learning on. No line's text enters the trace: the candidate's
+    surface text is the model's own label (ruled, Task 8 fix 1)."""
     pages = [[SELLER, BUYER, DELIVER], [HEADING, "Rule 1"]]
     rules = Graph()
     g = _route(_pdf(pages), [Fake(boundary=_starts_at(HEADING))], rules=rules, learn=True)
-    assert [str(o) for s, o in g.subject_objects(ILADUB.surfaceText)] == [HEADING]
-    g.remove((None, ILADUB.surfaceText, None))
     ttl = g.serialize(format="turtle")
     written = rules.serialize(format="turtle")
     assert len(rules) > 0
@@ -736,8 +734,12 @@ def test_cli_passes_admitted_types_to_the_proposers(monkeypatch, tmp_path):
     pdf.write_bytes(_pdf(CONTRACT_2P))
     types = tmp_path / "route-types.ttl"
     types.write_text("@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+                     "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                     "@prefix dec: <https://w3id.org/iladub/dec#> .\n"
+                     "@prefix iladub: <https://w3id.org/iladub#> .\n"
                      "@prefix route: <https://w3id.org/iladub/route#> .\n"
-                     "route:SamplingRules a owl:Class .\n", encoding="utf-8")
+                     "route:SamplingRules a owl:Class ; rdfs:subClassOf route:Document .\n"
+                     "route:d a iladub:PromotionDecision ; dec:produced route:SamplingRules .\n", encoding="utf-8")
     monkeypatch.setattr(cli, "TYPES_PATH", types)
     fake = Fake()
     _run_cli(monkeypatch, tmp_path, pdf, "a.ttl", proposers=[fake])
@@ -748,3 +750,25 @@ def test_cli_passes_admitted_types_to_the_proposers(monkeypatch, tmp_path):
     _run_cli(monkeypatch, tmp_path, pdf, "b.ttl", proposers=[bare])
     assert bare.doctype_calls
     assert all(admitted == [] for _, admitted in bare.doctype_calls)
+
+
+def _label_answer(label):
+    def doctype(listing, admitted):
+        return DoctypeAnswer("OTHER", (), (), (_ids(listing)[HEADING],), label, None, 0.8)
+    return doctype
+
+
+@pytest.mark.parametrize("label", ["rules for sampling", "  RULES   for\tsampling ", HEADING])
+def test_a_label_equal_to_a_whole_line_is_no_candidate(label):
+    """A model that quotes a line is not proposing a name: no ProposedType, and the document is
+    still not a contract. Equality modulo case and whitespace, not a substring."""
+    g = _route(_pdf([[HEADING, "Rule 1"]]), [Fake(doctype=_label_answer(label))])
+    assert list(g.subjects(RDF.type, ROUTE.ProposedType)) == []
+    assert list(g.subjects(RDF.type, ROUTE.ContractDocument)) == []
+
+
+@pytest.mark.parametrize("label", ["Rules for sampling harvests", "sampling", "sampling rules for grain"])
+def test_a_label_sharing_words_with_a_line_is_still_a_candidate(label):
+    g = _route(_pdf([[HEADING, "Rule 1"]]), [Fake(doctype=_label_answer(label))])
+    (proposed,) = list(g.subjects(RDF.type, ROUTE.ProposedType))
+    assert g.value(proposed, RDFS.label) == Literal(label)

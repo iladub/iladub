@@ -1,11 +1,10 @@
 """The owner admits or refuses a proposed document type (document-router plan, Task 8)."""
-import shutil
 from pathlib import Path
 
 import pytest
 from pyshacl import validate
 from rdflib import Graph, Literal, RDF, RDFS, URIRef
-from rdflib.namespace import OWL, XSD
+from rdflib.namespace import OWL, PROV, XSD
 
 import iladub.route.__main__ as cli
 from iladub.route import admit as A
@@ -41,10 +40,25 @@ def out(tmp_path):
     return [_proposed_output(tmp_path / "out.ttl", [LABEL, "Price list", "Loan note", "Another label"])]
 
 
+# A frozen header-only file: the suite must not turn red the day the owner admits a real type into the
+# committed one, so the fixtures never copy it.
+HEADER_ONLY = """@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms:<http://purl.org/dc/terms/> .
+
+# A hand-written header that an admission must leave byte for byte as it is.
+
+<https://w3id.org/iladub/route/types> a owl:Ontology ;
+    dcterms:title "route - admitted document types"@en ;
+    dcterms:created "2026-11-03"^^xsd:date ;
+    owl:versionInfo "0.1.0" .
+"""
+
+
 @pytest.fixture
 def types(tmp_path):
     path = tmp_path / "route-types.ttl"
-    shutil.copy(COMMITTED, path)
+    path.write_text(HEADER_ONLY, encoding="utf-8")
     return path
 
 
@@ -74,7 +88,7 @@ def test_admit_writes_class_and_promotion(types, out):
     assert (pd, DEC.produced, cls) in g
     assert g.value(pd, DEC.chosen) == ROUTE["decision-SamplingRules-admit"]
     assert len(list(g.objects(pd, DEC.optionSpace))) == 2
-    assert (pd, DEC.decidedBy, URIRef("urn:iladub:route:agent:Fran%C3%A7ois%20Rosselet")) in g
+    assert (pd, DEC.decidedBy, URIRef("urn:iladub:route:owner:Fran%C3%A7ois%20Rosselet")) in g
     ok, text = _conforms(types)
     assert ok, text
     assert A.admitted_types(types) == ["SamplingRules"]
@@ -103,7 +117,7 @@ def test_admitted_types_lists_names(types, out):
 
 @pytest.mark.parametrize("anchor", [
     "https://example.org/Thing", "http://www.w3.org/2002/07/owl#Thing", "https://w3id.org/iladub/route#Document"])
-def test_anchor_must_be_gist_or_fibo(types, anchor):
+def test_anchor_must_be_gist_or_fibo(types, out, anchor):
     before = types.read_bytes()
     with pytest.raises(ValueError, match="anchor"):
         A.admit(LABEL, "SamplingRules", URIRef(anchor), OWNER, types, proposed_in=out)
@@ -118,7 +132,7 @@ def test_fibo_anchor_is_accepted(types, out):
 
 
 @pytest.mark.parametrize("name", ["", "sampling", "Sampling Rules", "Sampling#Rules", "A/B", "9Rules", "Rules:x", "Ünï"])
-def test_unsafe_type_name_raises(types, name):
+def test_unsafe_type_name_raises(types, out, name):
     before = types.read_bytes()
     with pytest.raises(ValueError, match="safe class name"):
         A.admit(LABEL, name, _gist_anchor(), OWNER, types, proposed_in=out)
@@ -169,16 +183,96 @@ def test_header_and_metadata_survive(types, out):
     A.refuse("Price list", OWNER, types, proposed_in=out)
     text = types.read_text(encoding="utf-8")
     assert text.startswith(original)
-    assert "HEADER ONLY" in text
+    assert text.startswith(HEADER_ONLY)
     g = Graph().parse(types, format="turtle")
     ontology = URIRef("https://w3id.org/iladub/route/types")
     assert (ontology, RDF.type, OWL.Ontology) in g
     assert g.value(ontology, URIRef("http://www.w3.org/2002/07/owl#versionInfo")) == Literal("0.1.0")
 
 
-def test_committed_file_admits_nothing():
-    assert A.admitted_types(COMMITTED) == []
-    assert _decisions(COMMITTED) == []
+def test_every_committed_class_was_produced_by_a_decision():
+    """The invariant that holds before and after the first real admission (CLAUDE.md § 3)."""
+    g = Graph().parse(COMMITTED, format="turtle")
+    produced = {c for pd in g.subjects(RDF.type, ILADUB.PromotionDecision) for c in g.objects(pd, DEC.produced)}
+    assert set(g.subjects(RDF.type, OWL.Class)) <= produced
+    assert A.admitted_types(COMMITTED) == sorted(str(c)[len(str(ROUTE)):] for c in produced)
+
+
+def test_a_class_with_no_decision_is_not_admitted(types):
+    """A hand-edit adding a bare class is no admission: nothing produced it."""
+    types.write_text(HEADER_ONLY + "@prefix route: <https://w3id.org/iladub/route#> .\n"
+                     "route:Sneaked a owl:Class ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> route:Document .\n",
+                     encoding="utf-8")
+    assert A.admitted_types(types) == []
+
+
+def test_a_decision_alone_without_a_document_subclass_is_not_admitted(types, out):
+    A.admit(LABEL, "SamplingRules", _gist_anchor(), OWNER, types, proposed_in=out)
+    g = Graph().parse(types, format="turtle")
+    g.remove((ROUTE.SamplingRules, RDFS.subClassOf, ROUTE.Document))
+    g.serialize(destination=types, format="turtle")
+    assert A.admitted_types(types) == []
+
+
+def test_the_owner_is_a_person_with_their_own_urn_segment(types, out):
+    A.admit(LABEL, "SamplingRules", _gist_anchor(), "router", types, proposed_in=out)
+    g = Graph().parse(types, format="turtle")
+    (pd,) = _decisions(types)
+    owner = g.value(pd, DEC.decidedBy)
+    assert owner == URIRef("urn:iladub:route:owner:router")
+    assert owner != URIRef("urn:iladub:route:agent:router")
+    assert (owner, RDF.type, PROV.Person) in g
+    ok, text = _conforms(types)
+    assert ok, text
+
+
+@pytest.mark.parametrize("anchor", [
+    "https://w3id.org/semanticarts/ns/ontology/gist/",
+    "https://w3id.org/semanticarts/ns/ontology/gist/a b>",
+    "https://spec.edmcouncil.org/fibo/ontology/",
+    "https://spec.edmcouncil.org/fibo/ontology/FND/<x>",
+    "https://spec.edmcouncil.org/fibo/ontology/FND//X"])
+def test_anchor_needs_an_iri_safe_local_name(types, out, anchor):
+    before = types.read_bytes()
+    with pytest.raises(ValueError, match="anchor"):
+        A.admit(LABEL, "SamplingRules", URIRef(anchor), OWNER, types, proposed_in=out)
+    assert types.read_bytes() == before
+
+
+def test_a_cited_line_never_reaches_the_written_file(types, tmp_path):
+    """A real route() call: the cited line's text is not the label's. Neither the router output's
+    candidate nor the file written from it may carry that line."""
+    pytest.importorskip("pypdfium2")
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
+    import io
+    from iladub.route import router as R
+    from iladub.route.oracle import DoctypeAnswer
+    from iladub.route.proposers import Proposed
+    heading = "Rules for sampling the harvest"
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 800, heading)
+    c.drawString(72, 780, "Rule 1")
+    c.showPage()
+    c.save()
+
+    class Reader:
+        client = "RouterHaiku"
+        model = "fake-model"
+
+        def boundary(self, listing, tail):
+            from iladub.route.oracle import BoundaryAnswer
+            return Proposed(BoundaryAnswer("CONTINUES", None, (0,)), self.model)
+
+        def doctype(self, listing, admitted):
+            return Proposed(DoctypeAnswer("OTHER", (), (), (0,), "sampling rules", None, 0.8), self.model)
+
+    g = R.route(buf.getvalue(), learn=False, proposers=[Reader()], rules=Graph(), admitted=[])
+    routed = tmp_path / "routed.ttl"
+    g.serialize(destination=routed, format="turtle")
+    A.admit("sampling rules", "SamplingRules", _gist_anchor(), OWNER, types, proposed_in=[routed])
+    assert heading not in types.read_text(encoding="utf-8")
+    assert heading not in routed.read_text(encoding="utf-8")
 
 
 
@@ -207,9 +301,17 @@ def test_cli_proposals_admit_refuse(types, tmp_path, monkeypatch, capsys):
     assert cli.main(["proposals", str(out)]) == 0
     assert capsys.readouterr().out.splitlines() == [f"2\t{LABEL}", "1\tPrice list"]
     anchor = str(_gist_anchor())
-    assert cli.main(["admit", LABEL, "SamplingRules", anchor, "--owner", OWNER, "--from", str(out)]) == 0
-    assert cli.main(["refuse", "Price list", "--owner", OWNER, "--from", str(out)]) == 0
+    why = ["--rationale", "because"]
+    assert cli.main(["admit", LABEL, "SamplingRules", anchor, "--owner", OWNER, "--from", str(out), *why]) == 0
+    assert cli.main(["refuse", "Price list", "--owner", OWNER, "--from", str(out), *why]) == 0
     assert A.admitted_types(types) == ["SamplingRules"]
     capsys.readouterr()
     assert cli.main(["proposals", str(out)]) == 0
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("command", [["admit", LABEL, "SamplingRules", "https://x/"], ["refuse", LABEL]])
+def test_cli_requires_a_rationale(types, tmp_path, monkeypatch, command):
+    monkeypatch.setattr(cli, "TYPES_PATH", types)
+    with pytest.raises(SystemExit):
+        cli.main([*command, "--owner", OWNER, "--from", str(_proposed_output(tmp_path / "a.ttl", [LABEL]))])

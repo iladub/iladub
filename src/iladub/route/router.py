@@ -27,8 +27,9 @@ CALLS, each a refusal over a guess (a refusal is not wrong, spec § 6 B3):
   no rung and its rationale says so, so a model outage never reads as a rule refusing.
 - A `route:ProposedType` needs what `iladub:CandidateConceptShape` needs, confidence included, and only
   the proposer can report that. Absent or outside [0,1] means no candidate (never clamped); the "not a
-  contract" stands, a label not being needed to assert it. Its `iladub:surfaceText` is the one place a
-  line's text enters the graph: the trace is gitignored, and no rationale, rule or reading carries it.
+  contract" stands, a label not being needed to assert it. Its `iladub:surfaceText` is the model's own
+  label, so no line's text enters the graph anywhere. A label equal to a whole line of the extent
+  (casefolded, whitespace normalised; not a substring, no length) is a quotation, not a name: no candidate.
 
 Nothing is written back until the split oracle has run and the graph has crossed the membrane; rule
 answers and withdrawn answers are never written back. The router reads the PDF's bytes and never its
@@ -147,6 +148,13 @@ def _gist_anchor() -> URIRef:
     return anchor
 
 
+def _quotes_a_line(label: str, extent: list[Line]) -> bool:
+    """AXIOM-shaped equality, PROCEDURAL only in being string normalisation: does the label equal a whole
+    line? Why not a rule or a model: it is exact equality of two strings, with nothing to tune."""
+    norm = lambda text: " ".join(text.casefold().split())  # noqa: E731
+    return norm(label) in {norm(ln.text) for ln in extent}
+
+
 def _doctype_lines(answer: DoctypeAnswer, extent: list[Line]) -> list[Line]:
     cited = (*answer.party_lines, *answer.commitment_lines, *answer.other_evidence_lines)
     return [extent[i] for i in sorted(set(cited))]
@@ -240,7 +248,8 @@ class _Trace:
             self.g.add((doc, RDF.type, ROUTE.ContractDocument))
         elif answer.admitted_type is not None:
             self.g.add((doc, RDF.type, ROUTE[answer.admitted_type]))
-        elif answer.proposed_type is not None and _is_confidence(answer.confidence):
+        elif (answer.proposed_type is not None and _is_confidence(answer.confidence)
+              and not _quotes_a_line(answer.proposed_type, extent)):
             self._proposed_type(doc, order, reading, extent)
 
     def _proposed_type(self, doc: URIRef, order: int, reading: _Reading, extent: list[Line]) -> None:
@@ -249,7 +258,7 @@ class _Trace:
         g.add((proposed, RDF.type, ROUTE.ProposedType))
         g.add((proposed, RDFS.label, Literal(answer.proposed_type)))
         g.add((proposed, ROUTE.proposedFor, doc))
-        g.add((proposed, ILADUB.surfaceText, Literal(extent[answer.other_evidence_lines[0]].text)))
+        g.add((proposed, ILADUB.surfaceText, Literal(answer.proposed_type)))
         g.add((proposed, ILADUB.suggestedAnchor, _gist_anchor()))
         g.add((proposed, ILADUB.suggestedBy, self._agent(reading)))
         g.add((proposed, ILADUB.confidence, _decimal(answer.confidence)))

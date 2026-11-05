@@ -22,7 +22,7 @@ from urllib.parse import quote
 
 from pyshacl import validate
 from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
-from rdflib.namespace import OWL
+from rdflib.namespace import OWL, PROV
 
 from iladub.route.lines import ROUTE
 from iladub.route.oracle import DEC
@@ -32,6 +32,7 @@ TYPES_PATH = Path(__file__).resolve().parents[3] / "vocab" / "ontology" / "route
 
 _ANCHOR_NAMESPACES = ("https://w3id.org/semanticarts/ns/ontology/gist/",
                       "https://spec.edmcouncil.org/fibo/ontology/")
+_ANCHOR_LOCAL = re.compile(r"[A-Za-z0-9_.~#-]+(/[A-Za-z0-9_.~#-]+)*")   # term existence is not checked
 _SAFE_NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 
 
@@ -51,11 +52,20 @@ def _decided(g: Graph, label: str) -> bool:
     return (None, ILADUB.reviews, _proposal(label)) in g
 
 
+# AXIOM, open world: a type is admitted only when a promotion decision produced it (evidence present);
+# a bare `route:X a owl:Class` is nothing. `dec:produced` is the property `_decision` writes for the product.
+_ADMITTED_RQ = """SELECT DISTINCT ?c WHERE {
+    ?pd a iladub:PromotionDecision ; dec:produced ?c .
+    ?c rdfs:subClassOf route:Document .
+}"""
+
+
 def admitted_types(types_path: Path = TYPES_PATH) -> list[str]:
     """The local names of the owned classes the owner admitted, sorted."""
+    rows = _read(types_path).query(_ADMITTED_RQ, initNs={"iladub": ILADUB, "dec": DEC, "route": ROUTE,
+                                                          "rdfs": RDFS})
     prefix = str(ROUTE)
-    return sorted(str(c)[len(prefix):] for c in _read(types_path).subjects(RDF.type, OWL.Class)
-                  if str(c).startswith(prefix))
+    return sorted({str(r.c)[len(prefix):] for r in rows if str(r.c).startswith(prefix)})
 
 
 def decided_labels(types_path: Path = TYPES_PATH) -> set[str]:
@@ -102,7 +112,7 @@ def _candidate(add: Graph, label: str, proposed_in: list[Path]) -> None:
 
 
 def _owner(owner: str) -> URIRef:
-    return URIRef(f"urn:iladub:route:agent:{quote(owner, safe='')}")
+    return URIRef(f"urn:iladub:route:owner:{quote(owner, safe='')}")
 
 
 def _decision(add: Graph, label: str, owner: str, rationale: str, slug: str, chosen: str,
@@ -114,6 +124,8 @@ def _decision(add: Graph, label: str, owner: str, rationale: str, slug: str, cho
     add.add((pd, RDF.type, ILADUB.PromotionDecision))
     add.add((pd, ILADUB.reviews, proposal))
     add.add((pd, DEC.decidedBy, _owner(owner)))
+    add.add((_owner(owner), RDF.type, PROV.Person))
+    add.add((_owner(owner), RDFS.label, Literal(owner)))
     add.add((pd, DEC.rationale, Literal(rationale)))
     for opt, name in ((admit_opt, "admit as a document type"), (refuse_opt, "refuse the proposed type")):
         add.add((opt, RDF.type, DEC.Option))
@@ -149,8 +161,11 @@ def admit(proposal_label: str, type_name: str, anchor: URIRef, owner: str, types
     """Admit `proposal_label` (found in the router outputs `proposed_in`) as the owned class `route:<type_name>`, anchored to gist or FIBO. Returns it."""
     if not _SAFE_NAME.fullmatch(type_name):
         raise ValueError(f"{type_name!r} is not a safe class name (a capital, then letters and digits)")
-    if not str(anchor).startswith(_ANCHOR_NAMESPACES):
+    prefix = next((p for p in _ANCHOR_NAMESPACES if str(anchor).startswith(p)), None)
+    if prefix is None:
         raise ValueError(f"anchor {anchor} is not in the gist or FIBO namespace")
+    if not _ANCHOR_LOCAL.fullmatch(str(anchor)[len(prefix):]):
+        raise ValueError(f"anchor {anchor} needs a non-empty IRI-safe name after the namespace")
     cls = ROUTE[type_name]
     known = _read(types_path)
     if (cls, None, None) in known or (cls, None, None) in Graph().parse(_ONTOLOGIES[0], format="turtle"):

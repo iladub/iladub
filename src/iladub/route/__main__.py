@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             cmd.add_argument("anchor", help="a gist or FIBO IRI")
         cmd.add_argument("--owner", required=True)
         cmd.add_argument("--from", dest="sources", nargs="+", required=True, help="router outputs that proposed it")
-        cmd.add_argument("--rationale", default=f"the owner {name}s the proposed type")
+        cmd.add_argument("--rationale", required=True, help="why: recorded as dec:rationale")
         cmd.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)

@@ -3,8 +3,7 @@
 @prefix dcterms:<http://purl.org/dc/terms/> .
 
 #################################################################
-#  Document types admitted by the owner. HEADER ONLY: this loop admits
-#  none. Each admitted type lands here as an owned class anchored by
+#  Document types admitted by the owner. Each admitted type lands here as an owned class anchored by
 #  rdfs:subClassOf to gist (or FIBO where it fits) -- the only file besides
 #  route-align.ttl where those IRIs may appear -- and is the product of an
 #  iladub:PromotionDecision.
@@ -12,7 +11,7 @@
 
 <https://w3id.org/iladub/route/types> a owl:Ontology ;
     dcterms:title "route — admitted document types"@en ;
-    dcterms:description "Owned document types the owner has admitted through promotion decisions. Empty until the first admission."@en ;
+    dcterms:description "Owned document types the owner has admitted through promotion decisions. Each class is the product of an admission decision recorded in this file."@en ;
     dcterms:creator "François Rosselet" ;
     dcterms:created "2026-11-03"^^xsd:date ;
     dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;

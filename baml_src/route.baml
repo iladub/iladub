@@ -79,7 +79,7 @@ function RouteDoctypeHaiku(listing: string, admitted_types: string[]) -> Doctype
     - OTHER: it is not a contract. Cite in other_evidence_lines the lines that show what kind of
       document it is (for example a heading naming rules or a notice). If it is one of these admitted
       types, give that name exactly in admitted_type: {{ admitted_types }}. Otherwise you may give a
-      short name in proposed_type, with your confidence in it from 0.0 to 1.0. If you cannot cite lines that show what it is, refuse.
+      short name in proposed_type, with your confidence in it from 0.0 to 1.0. The name must be in your own words, never a line quoted from the page. If you cannot cite lines that show what it is, refuse.
     - REFUSES: you cannot tell, or the evidence is not there. Refusing is a correct answer. A missing
       party or commitment is a reason to refuse, never a reason to say OTHER.
 
