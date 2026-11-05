@@ -339,7 +339,10 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # Measured as a SET: `git ls-tree -r --name-only HEAD` vs `git ls-files` after `git add`; added =
     # exactly those three, removed = none. Every `route:` term they name is declared in `route.ttl`
     # (`route:hasCue` added there in the same change).
-    assert len(vocab_nodes) == len(artifact_files()) == 265
+    # RE-MEASURED 2026-11-05 (router Task 7, m4): the `.ttl` population is **267** — the two added
+    # are the m4 mixed-document spec and its generated record; set vs HEAD after
+    # `git add`, added = exactly those two, removed = none. `.rq` unchanged at 64.
+    assert len(vocab_nodes) == len(artifact_files()) == 267
     assert len(query_nodes) == len(query_files()) == 64
 
 

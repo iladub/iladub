@@ -1,0 +1,23 @@
+# Mixed document m4: a contract whose rules start part-way down its last page (router spec 7).
+# Held out of the router's design set. Components by fill id and flavour, or by template id when
+# unfilled; no template text. CC-BY-4.0, François Rosselet.
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix syn: <https://w3id.org/iladub/synthetic#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:iladub:synthetic:mixed:m4> a syn:MixedDocument ;
+    dcterms:creator "François Rosselet" ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    syn:mixedId "m4" ;
+    syn:component <urn:iladub:synthetic:mixed:m4:component:0001> , <urn:iladub:synthetic:mixed:m4:component:0002> .
+
+<urn:iladub:synthetic:mixed:m4:component:0001> a syn:Component ;
+    syn:order 1 ;
+    syn:fillId "gafta-48-3" ;
+    syn:componentFlavour "word-export" .
+
+<urn:iladub:synthetic:mixed:m4:component:0002> a syn:Component ;
+    syn:order 2 ;
+    syn:componentTemplate "gafta-124" ;
+    syn:componentFlavour "unfilled" ;
+    syn:joinMidPage true .

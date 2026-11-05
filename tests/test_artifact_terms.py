@@ -188,7 +188,10 @@ def test_the_population_is_every_tracked_ttl_outside_the_fixture_directory():
     # `route:` term they name is declared in `route.ttl`.
     # RE-MEASURED 2026-11-03 (document router, Task 4): 264 -> 265 — `readings/route/rules.ttl`;
     # added = exactly that file, removed = none (set vs HEAD `4d6a788d`).
-    assert len(artifact_files()) == len(tracked) - len(carved) == 265
+    # RE-MEASURED 2026-11-05 (router Task 7, m4): 265 -> 267 — the new mixed-document
+    # spec and its generated record (both m4); set vs HEAD, `*.ttl` after `git add`
+    # (267 -> 269 tracked; added = exactly those two, removed = none). Not carved out.
+    assert len(artifact_files()) == len(tracked) - len(carved) == 267
 
 
 def test_each_file_gets_its_own_named_graph():
@@ -506,9 +509,11 @@ def test_the_census_chain_from_53_to_57_with_every_step_earned():
     # 75 / 133 since 2026-10-31 (synthetic contract set, MEASURED): the 52 `syn:` terms are
     # demanded only outside the 136-artifact tree, so the historical count does not move and the
     # live count moves by 52; they join the surplus as `_syn_declared()`, which is exactly them.
-    assert len(_syn_declared()) == 52
+    # 53 / 134 since 2026-11-05 (router Task 7, MEASURED): `syn:joinMidPage` is the 53rd, declared
+    # in `synthetic.ttl` and demanded by `mixed/m4.ttl`, both outside the tree.
+    assert len(_syn_declared()) == 53
     assert len(_census_over(_pre_loop_artifacts())) == 75
-    assert len(_census()) == 133
+    assert len(_census()) == 134
     assert _census() - _census_over(_pre_loop_artifacts()) == _SURPLUS_IN_CENSUS | _syn_declared()
 
 

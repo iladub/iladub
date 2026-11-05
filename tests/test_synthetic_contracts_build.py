@@ -27,7 +27,7 @@ SHAPES = EX / "shapes.ttl"
 VOCAB = EX / "synthetic.ttl"
 FILLS = sorted(p.stem for p in FILLS_DIR.glob("*.ttl"))
 FLAVOURS = ("form-fill", "word-export", "handwriting-scan")
-MIXED = ("m1", "m2", "m3")
+MIXED = ("m1", "m2", "m3", "m4")
 SHA = "ed2e58f37433221155c43e33763d956807ff50a54b32ec97bf5fd5dd8aeb5103"
 SHA2 = "76bb91193bf4607c848c16dc398d41ee7047700d7653fa6b42744491aea3fde4"
 
@@ -112,11 +112,57 @@ def test_agree_reports_value_and_part_differences():
 
 def test_mixed_specs_are_the_three_of_spec_4_4():
     got = {m: [(c.fill or c.template, c.flavour) for c in load_mixed(MIXED_DIR / f"{m}.ttl")]
-           for m in MIXED}
+           for m in MIXED[:3]}
     assert got == {
         "m1": [("gafta-48-1", "form-fill"), ("gafta-124", "unfilled")],
         "m2": [("gafta-79b-2", "word-export"), ("usda-ffp-cp-2", "form-fill")],
         "m3": [("gafta-48-3", "form-fill"), ("gafta-48-3", "handwriting-scan")]}
+
+
+def test_m4_spec_is_held_out():
+    comps = load_mixed(MIXED_DIR / "m4.ttl")
+    assert [(c.fill or c.template, c.flavour, c.join_mid_page) for c in comps] == [
+        ("gafta-48-3", "word-export", False), ("gafta-124", "unfilled", True)]
+
+
+# ------------------------------------------------------------------ mid-page join (CI)
+
+def _text_pdf(pages: int, baseline: float) -> bytes:
+    buf = BytesIO()
+    c = Canvas(buf, pagesize=(595.0, 842.0), invariant=1)
+    for n in range(pages):
+        c.drawString(72, baseline, f"page {n + 1}")
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def test_mid_page_join_truth():
+    first, second = _truth("x.form-fill", 2), _truth("y.form-fill", 3, sha=SHA2, fill="hand-2")
+    # the first part's last page has its lowest ink at about 500 top-down (baseline 342 bottom-up)
+    pdf, t = compose([(_text_pdf(2, 342.0), first), (_text_pdf(3, 720.0), second)], doc_id="mx",
+                     join_mid_page=frozenset({1}))
+    assert len(pdfium.PdfDocument(pdf)) == 2 + 3 - 1
+    parts = {p.id: p for p in t.parts}
+    a_last, b_first = parts["a.form"].boxes[-1], parts["b.form"].boxes[0]
+    assert a_last.page == b_first.page == 2
+    y_ink = b_first.top
+    assert 500.0 <= y_ink < 515.0 and a_last.top == 0.0 and a_last.bottom == y_ink
+    s = (842.0 - y_ink) / 842.0
+    assert (b_first.x0, b_first.x1, b_first.bottom) == (0.0, 595.0 * s, 842.0)
+    assert [b.page for b in parts["b.form"].boxes] == [2, 3, 4]       # one page less than plain
+    assert parts["b.blank.party.seller"].boxes[0].page == 4
+    assert [v.box.page for v in t.values] == [2, 4]
+    # the join page carries both documents' text: the second is drawn below the first's last line
+    tp = pdfium.PdfDocument(pdf)[1].get_textpage()
+    assert "page 2" in tp.get_text_range() and "page 1" in tp.get_text_range()
+
+
+def test_join_refuses_full_page():
+    with pytest.raises(ValueError, match="no band"):
+        compose([(_text_pdf(1, 0.0), _truth("x.form-fill", 1)),
+                 (_text_pdf(1, 720.0), _truth("y.form-fill", 1, sha=SHA2, fill="hand-2"))],
+                join_mid_page=frozenset({1}))
 
 
 # ------------------------------------------------------------------ committed truth
@@ -129,14 +175,14 @@ def _expected_ids():
     return sorted([f"{f}.{fl}" for f in FILLS for fl in FLAVOURS] + list(MIXED))
 
 
-def test_committed_truth_is_the_39():
+def test_committed_truth_is_the_40():
     assert len(FILLS) == 12
     assert sorted(p.stem for p in _truth_files()) == _expected_ids()
 
 
 def test_committed_truth_conforms():
     files = _truth_files()
-    assert len(files) == 39
+    assert len(files) == 40
     g = Graph()
     for p in files:
         g.parse(p, format="turtle")
@@ -188,7 +234,7 @@ def test_build_counts():
         pytest.skip("local only: synthetic/out/ absent (run the build)")
     pdfs = sorted(p.stem for p in OUT_DIR.glob("*.pdf"))
     assert pdfs == _expected_ids()
-    assert len(_truth_files()) == 39
+    assert len(_truth_files()) == 40
     shas = {t.sha256 for t in mf.load_manifest().values()}
     for p in _truth_files():
         t = Truth.from_turtle(p)
@@ -269,7 +315,7 @@ def test_committed_truth_review_is_its_maps_review():
     "draft". The other flavours' records copy `m.review` too, so this covers what CI cannot rebuild."""
     by_sha = {t.sha256: t.id for t in mf.load_manifest().values()}
     files = _truth_files()
-    assert len(files) == 39
+    assert len(files) == 40
     for p in files:
         tr = Truth.from_turtle(p)
         reviews = {load_map(by_sha[s]).review for s in tr.templates}

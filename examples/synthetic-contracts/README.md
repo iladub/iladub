@@ -36,8 +36,8 @@ PYTHONPATH=src .venv/bin/python -m scripts.synthetic_contracts build
 
 `fetch` downloads any absent template and checks every template's sha256 against the manifest; a
 template whose sha256 differs is reported and removed (the URL now serves another edition). `build`
-refuses unless every template matches, then writes 39 PDFs to `synthetic/out/` (12 fills in three
-flavours, plus the three mixed documents `m1`, `m2`, `m3`) and their 39 truth records to `truth/`.
+refuses unless every template matches, then writes 40 PDFs to `synthetic/out/` (12 fills in three
+flavours, plus the four mixed documents `m1`, `m2`, `m3`, `m4`) and their 40 truth records to `truth/`.
 
 `fetch` cannot download the USDA charter party: its host (omb.report) answers a scripted request
 with HTTP 403. Download it in a browser from the `syn:url` in `templates.ttl` and save it as
