@@ -728,3 +728,23 @@ def test_python_dash_m_runs_with_no_recording_and_no_key(tmp_path):
 def test_route_takes_no_name():
     import inspect
     assert list(inspect.signature(R.route).parameters) == ["pdf", "learn", "proposers", "rules", "admitted"]
+
+
+def test_cli_passes_admitted_types_to_the_proposers(monkeypatch, tmp_path):
+    """The owner's admitted types reach `proposer.doctype(..., admitted)`; none admitted, an empty list."""
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(_pdf(CONTRACT_2P))
+    types = tmp_path / "route-types.ttl"
+    types.write_text("@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+                     "@prefix route: <https://w3id.org/iladub/route#> .\n"
+                     "route:SamplingRules a owl:Class .\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "TYPES_PATH", types)
+    fake = Fake()
+    _run_cli(monkeypatch, tmp_path, pdf, "a.ttl", proposers=[fake])
+    assert fake.doctype_calls
+    assert all(admitted == ["SamplingRules"] for _, admitted in fake.doctype_calls)
+    types.write_text("# header only\n", encoding="utf-8")
+    bare = Fake()
+    _run_cli(monkeypatch, tmp_path, pdf, "b.ttl", proposers=[bare])
+    assert bare.doctype_calls
+    assert all(admitted == [] for _, admitted in bare.doctype_calls)
