@@ -19,6 +19,12 @@
 #      citation. An answer citing both kinds of evidence contradicts itself and is refused;
 #   3. an admitted type the answer claims is one the owner admitted.
 # A refused answer (route:RefusedOption) matches neither arm of 2, so it is never admitted.
+# Join order (rdflib 7.6.0, plugins/sparql/algebra.py reorderTriples, MEASURED 2026-11-11): a basic
+# graph pattern is sorted statically by how many of its terms are unbound, so `?l a route:Line`
+# (one unbound) runs before `?l route:listPosition ?n` (two) — and with two such patterns the
+# CONTRACT arm enumerated every PAIR of extent lines: 240 lines took 105 s. The party lines are
+# therefore joined through their cited positions and typed in a FILTER EXISTS, where they are bound;
+# the conditions are the same, and cost is linear in the extent.
 # No numeric literal (test_no_tuned_constant_in_rq_files).
 PREFIX dec:   <https://w3id.org/iladub/dec#>
 PREFIX route: <https://w3id.org/iladub/route#>
@@ -36,9 +42,12 @@ ASK {
            route:cites ?p1 , ?p2 , ?k .
         ?p1 route:citedAs route:PartyRole ; route:listPosition ?n1 .
         ?p2 route:citedAs route:PartyRole ; route:listPosition ?n2 .
-        ?l1 a route:Line ; route:listPosition ?n1 ; route:textSha ?s1 .
-        ?l2 a route:Line ; route:listPosition ?n2 ; route:textSha ?s2 .
+        # each party line is reached FROM its cited position; its type is checked once it is bound
+        # (see "Join order" in the header: a bare `?l a route:Line` here enumerates every line pair)
+        ?l1 route:listPosition ?n1 ; route:textSha ?s1 .
+        ?l2 route:listPosition ?n2 ; route:textSha ?s2 .
         FILTER(?s1 != ?s2)
+        FILTER EXISTS { ?l1 a route:Line . ?l2 a route:Line . }
         ?k route:citedAs route:CommitmentRole .
         # contradictory: a contract answer that also cites evidence of another kind
         FILTER NOT EXISTS { ?a route:cites ?ox . ?ox route:citedAs route:OtherEvidenceRole . }

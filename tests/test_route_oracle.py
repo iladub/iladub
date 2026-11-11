@@ -1,4 +1,6 @@
 """The router's two oracles (document-router plan, Task 3). Tests verbatim from the plan."""
+import time
+
 from iladub.route.lines import Line
 from iladub.route.oracle import (
     BoundaryAnswer,
@@ -139,3 +141,42 @@ def test_running_header_split_at_page_two_is_refused():
     c = DoctypeAnswer("CONTRACT", (1, 2), (3,), (), None, None)
     assert check_doctype(c, prev, set()).admitted and check_doctype(c, nxt, set()).admitted
     assert not check_boundary_split(prev, c, nxt, c).admitted
+
+
+# --- size: the oracles' cost follows the extent, not its square (Task 9a) ---------------------------
+# A whole synthetic PDF is one extent (gafta-124-1.form-fill.pdf: ~560 lines). Before Task 9a,
+# route-checklist.rq's CONTRACT arm enumerated every PAIR of extent lines (rdflib's static join order,
+# see the .rq header): MEASURED 2026-11-11 on hand-built extents, 60 lines 6.6 s, 120 lines 25.1 s,
+# 240 lines 105.2 s. The bounds below are a regression tripwire, not a decision: 10x the time
+# MEASURED after the fix on the same machine (check_doctype, 600 lines: 0.20 s; check_boundary_split,
+# 600 + 600 lines, two CONTRACT sides with a restart: 0.66 s). The old query takes minutes at this size.
+
+_SIZE = 600
+
+
+def _big_contract_extent(page, title):
+    texts = [title, "Sellers: ACME SA", "Buyers: Beta Ltd", "Sellers shall ship", "Buyers shall pay"]
+    texts += [f"clause {page}.{i}" for i in range(_SIZE - len(texts))]
+    return _ext(texts, page=page)
+
+
+_BIG_CONTRACT = DoctypeAnswer("CONTRACT", (1, 2), (3, 4), (), None, None)
+
+
+def test_checklist_on_a_600_line_contract_is_fast():
+    ext = _big_contract_extent(1, "Contract No 1")
+    t0 = time.perf_counter()
+    verdict = check_doctype(_BIG_CONTRACT, ext, set())
+    elapsed = time.perf_counter() - t0
+    assert verdict.admitted
+    assert elapsed < 2.0, f"check_doctype took {elapsed:.1f} s on {_SIZE} lines"
+
+
+def test_split_between_two_600_line_contracts_is_fast():
+    prev = _big_contract_extent(1, "Contract No 1")
+    restart = _big_contract_extent(2, "Contract No 1")      # the next start line repeats the previous one
+    t0 = time.perf_counter()
+    verdict = check_boundary_split(prev, _BIG_CONTRACT, restart, _BIG_CONTRACT)
+    elapsed = time.perf_counter() - t0
+    assert verdict.admitted
+    assert elapsed < 7.0, f"check_boundary_split took {elapsed:.1f} s on {_SIZE} + {_SIZE} lines"
