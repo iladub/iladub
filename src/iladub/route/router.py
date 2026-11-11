@@ -10,6 +10,9 @@ PROCEDURAL — decidable exact computation, irreducible because it only follows 
 disposed: climbing the ladder in order, cutting extents at the admitted starts, withdrawing a start
 the split oracle refused, and writing the holons. There is no tolerance and no constant here. Raw
 extraction is lines.py.
+The PDF's first start is GIVEN, not read (AXIOM-shaped: an exact minimum, no judgement): it is the
+topmost line of page 1 (smallest `top`, ties to the lower listing index), not the first one pdfium lists,
+which may be a footer. Only the cited line and `startsAt` change; the extent keeps listing order.
 
 CALLS, each a refusal over a guess (a refusal is not wrong, spec § 6 B3):
 - A refused page means nobody knows whether a document starts on it, so from there to the PDF's end
@@ -300,8 +303,9 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
     pages = [list(group) for _, group in groupby(lines, key=lambda ln: ln.page)]
     trace = _Trace(pdf_sha, lines)
     given = _Reading(None, ROUTE.GivenRung, None)
-    trace.boundary(pages[0][0].page, ROUTE.StartsOption, given, [pages[0][0]],
-                   f"first line of the PDF starts its first document: {_at(pages[0][0])}")
+    first = min(pages[0], key=lambda ln: (ln.top, ln.index))
+    trace.boundary(first.page, ROUTE.StartsOption, given, [first],
+                   f"the topmost line of the PDF starts its first document: {_at(first)}")
 
     # Q-boundary, page by page, up to the first page nobody could answer.
     extents: list[list[Line]] = [list(pages[0])]
@@ -373,13 +377,13 @@ def route(pdf: bytes, *, learn: bool, proposers: list[Proposer], rules: Graph, a
         order = k + 1
         doc = trace.document(order)
         if k not in withdrawn:
-            trace.g.add((doc, ROUTE.startsAt, trace.line(extent[0])))
+            trace.g.add((doc, ROUTE.startsAt, trace.line(first if k == 0 else extent[0])))
         before_refused_page = refused_at is not None and k == len(extents) - 1
         if k + 1 not in withdrawn and not before_refused_page:
             trace.g.add((doc, ROUTE.endsAt, trace.line(extent[-1])))
         if reading.answer is None:
             trace.doctype(doc, order, ROUTE.RefusedOption, reading, [],
-                          f"refused: the document at {_at(extent[0])}: {_no_admission(reading, 'contract checklist')}",
+                          f"refused: the document at {_at(first if k == 0 else extent[0])}: {_no_admission(reading, 'contract checklist')}",
                           reason=_NO_ANSWER)
         elif k in withdrawn or k + 1 in withdrawn:
             trace.doctype(doc, order, ROUTE.RefusedOption, reading, _doctype_lines(reading.answer, extent),

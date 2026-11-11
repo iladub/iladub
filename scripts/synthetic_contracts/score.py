@@ -18,7 +18,8 @@ the extractor's listing order (pdfium lists a footer before the lines above it).
 on a page where a truth document begins is wrong. A start the split oracle withdrew is a refusal
 and has no `route:startsAt`, so it is not an asserted start.
 B2 - an asserted doctype is correct iff the document its extent starts in has that truth type.
-A refusal is never wrong; it is counted in `refused`. `rung_counts` counts non-refused decisions only.
+A refusal is never wrong; it is counted in `refused`. A truth start on a page that carries no boundary
+decision (a page with no text layer) is neither wrong nor refused: it is `unaccounted`. `rung_counts` counts non-refused decisions only.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ from pathlib import Path
 from rdflib import Graph, Namespace, RDF, URIRef
 
 from scripts.synthetic_contracts.maps import Box
-from scripts.synthetic_contracts.truth import _from_turtle
+from scripts.synthetic_contracts.truth import truth_from_graph
 
 ROUTE = Namespace("https://w3id.org/iladub/route#")
 DEC = Namespace("https://w3id.org/iladub/dec#")
@@ -45,11 +46,12 @@ class Score:
     b2_correct: int = 0
     b2_wrong: int = 0
     refused: int = 0
+    unaccounted: int = 0
     rung_counts: dict[str, int] = field(default_factory=dict)
 
 
 def _documents(truth: Graph) -> list[tuple[str, tuple[Box, ...]]]:
-    t = _from_turtle(truth)
+    t = truth_from_graph(truth)
     out = []
     for p in t.parts:
         if p.parent is None:
@@ -93,6 +95,8 @@ def score(route_graph: Graph, truth_graph: Graph, lines: list) -> Score:
         by_page.setdefault(ln.page, []).append(ln)
     starts_pages = {min(b.page for b in boxes) for _, boxes in docs}
     c1 = w1 = c2 = w2 = refused = 0
+    decided = {int(g.value(d, ROUTE.aboutPage)) for d in g.subjects(RDF.type, ROUTE.BoundaryDecision)}
+    unaccounted = sum(1 for _, boxes in docs if min(b.page for b in boxes) not in decided)
     rungs: dict[str, int] = {}
     for doc in g.subjects(RDF.type, ROUTE.Document):
         iri = g.value(doc, ROUTE.startsAt)
@@ -122,7 +126,7 @@ def score(route_graph: Graph, truth_graph: Graph, lines: list) -> Score:
                 owner = _owner(docs, ln.page, ln.top)
             ok = owner is not None and _EXPECTED[owner[0]] == chosen
             c2, w2 = c2 + ok, w2 + (not ok)
-    return Score(c1, w1, c2, w2, refused, rungs)
+    return Score(c1, w1, c2, w2, refused, unaccounted, rungs)
 
 
 def _outcomes(g: Graph) -> dict[tuple, tuple]:
@@ -173,7 +177,7 @@ def main(argv=None) -> int:
     s = score(Graph().parse(route_ttl, format="turtle"), Graph().parse(truth_ttl, format="turtle"),
               extract_lines(Path(pdf).read_bytes()))
     print(f"b1 {s.b1_correct} correct {s.b1_wrong} wrong; b2 {s.b2_correct} correct {s.b2_wrong} wrong; "
-          f"refused {s.refused}; rungs {dict(sorted(s.rung_counts.items()))}")
+          f"refused {s.refused}; unaccounted {s.unaccounted}; rungs {dict(sorted(s.rung_counts.items()))}")
     return 0
 
 

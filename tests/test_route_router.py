@@ -125,6 +125,26 @@ def _at(g, line):
     return int(g.value(line, ROUTE.onPage)), int(g.value(line, ROUTE.lineIndex))
 
 
+def test_given_start_cites_the_topmost_line_not_the_first_listed():
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 30, "Page 1 of 2")           # a footer, drawn (so listed) first
+    for k, text in enumerate([SELLER, BUYER, DELIVER]):
+        c.drawString(72, 800 - 20 * k, text)
+    c.showPage()
+    c.drawString(72, 800, "Clause 2 of the same contract")
+    c.showPage()
+    c.save()
+    pdf = buf.getvalue()
+    lines = [ln for ln in extract_lines(pdf) if ln.page == 1]
+    assert lines[0].top > lines[1].top             # the footer is listed first
+    top = min(lines, key=lambda ln: ln.top)
+    g = _route(pdf, [Fake()])
+    (doc,) = _docs(g)
+    assert _at(g, g.value(doc, ROUTE.startsAt)) == (1, top.index)
+    assert _at(g, g.value(_boundary(g, 1), PROV.used)) == (1, top.index)
+
+
 CONTRACT_2P = [[SELLER, BUYER, DELIVER], ["Clause 2 of the same contract"]]
 
 

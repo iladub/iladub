@@ -90,6 +90,26 @@ def test_footer_listed_first_does_not_make_a_correct_start_wrong():
     assert (s.b1_correct, s.b1_wrong) == (2, 0)
 
 
+def test_given_start_cites_the_topmost_line_when_a_footer_is_listed_first():
+    p1 = [L(1, 0, 800), L(1, 1, 50), L(1, 2, 300)]     # footer listed first, as pdfium does
+    lines = p1 + P2 + P3
+    o = Out(lines)
+    o.boundary(1, "StartsOption", "GivenRung")
+    o.doc(1, p1[1]); o.doc(2, P2[2])                   # router-shaped: the topmost line starts doc 1
+    s = score(o.g, TRUTH, lines)
+    assert (s.b1_correct, s.b1_wrong) == (2, 0)
+
+
+def test_truth_start_on_a_page_with_no_boundary_decision_is_unaccounted():
+    o = Out(LINES)
+    o.boundary(1, "StartsOption", "GivenRung")         # page 2 (doc B's start) carries no decision
+    o.doc(1, P1[0])
+    s = score(o.g, TRUTH, LINES)
+    assert (s.unaccounted, s.b1_wrong, s.refused) == (1, 0, 0)
+    o.boundary(2, "RefusedOption")                     # a refusal accounts for the page
+    assert score(o.g, TRUTH, LINES).unaccounted == 0
+
+
 def test_start_on_a_page_that_is_not_the_documents_first_is_wrong():
     o = Out(LINES)
     o.doc(1, P1[0]); o.doc(2, P3[0])                   # doc B began on page 2
