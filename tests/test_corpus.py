@@ -196,7 +196,7 @@ for _reads_corpus in (test_expected_verdict, test_grounding_where_contracted,
 # — the manifest and tests/corpus-baseline/ — so it carries NO pytest.mark.corpus (§ 8.3 seam 3)
 # and runs in CI. CLAUDE.md § 8: PROCEDURAL test glue; the decision itself is a SPARQL ASK over
 # manifest ∪ lifted firings, the same value-equality join cor:DisposalShape uses.
-from tests.corpus_firings import lift_firings, live_pairs  # noqa: E402
+from tests.corpus_firings import firing_pairs, lift_firings, live_pairs  # noqa: E402
 
 BASELINE_DIR = REPO / "tests" / "corpus-baseline"
 ADJUDICATED = MANIFEST_GRAPH + lift_firings(MANIFEST_GRAPH, BASELINE_DIR)
@@ -218,17 +218,34 @@ def is_disposed(graph, doc, reason):
 
 def _adjudication_param(doc, reason):
     marks = () if is_disposed(ADJUDICATED, doc, reason) else (pytest.mark.xfail(
-        strict=True, reason=f"{reason} fires live on {doc} and no adjudication disposes it"),)
+        strict=True, reason=f"{reason} fires on {doc} and no adjudication disposes it"),)
     return pytest.param(doc, reason, id=f"{doc.rsplit(':', 1)[-1]}-{reason}", marks=marks)
 
 
 @pytest.mark.parametrize("doc, reason", [_adjudication_param(d, r)
-                                         for d, r in live_pairs(ADJUDICATED)])
+                                         for d, r in firing_pairs(ADJUDICATED)])
 def test_escalation_reasons_are_adjudicated(doc, reason):
-    """Every reason that fires LIVE on a corpus document is disposed by an adjudication of that
-    document. The lift supplies the firings (never authored); the manifest supplies the
-    disposals. Undisposed pairs are strict xfail, so a disposal landing turns its param green
+    """Every reason that fires (live or superseded) on a corpus document is disposed by an
+    adjudication of that document. The lift supplies the firings (never authored); the manifest
+    supplies the disposals. Undisposed pairs are strict xfail, so a disposal landing turns its param green
     and a disposal that the body cannot see turns it red."""
     assert is_disposed(ADJUDICATED, doc, reason), (
-        f"{reason} fires live on {doc} (tests/corpus-baseline/) and no cor:adjudication of that "
+        f"{reason} fires on {doc} (tests/corpus-baseline/) and no cor:adjudication of that "
         f"document carries cor:disposes \"{reason}\"")
+
+
+_SIX_SUPERSEDED_ONLY = {
+    ("urn:iladub:corpus:apple-fy2026q3-statements", "MATRIX_AMBIGUOUS"),
+    ("urn:iladub:corpus:apple-fy2026q3-statements", "REGION_TILING_FAILED"),
+    ("urn:iladub:corpus:bfs-population-bilan-2023", "BOXHEAD_EXCEEDS_RECORD"),
+    ("urn:iladub:corpus:bfs-population-bilan-2023", "ROUND_TRIP_FAIL"),
+    ("urn:iladub:corpus:ons-index-of-services-2026-02", "REGION_TILING_FAILED"),
+    ("urn:iladub:corpus:ons-index-of-services-2026-02", "ROUND_TRIP_FAIL"),
+}
+
+
+def test_the_oracle_covers_every_firing_pair():
+    """Spec R2, plan Reconciliation 3: the oracle's parameter set is live UNION superseded, and
+    the pairs it adds over the live-only set are exactly the six superseded-only ones."""
+    live = set(live_pairs(ADJUDICATED))
+    assert set(firing_pairs(ADJUDICATED)) - live == _SIX_SUPERSEDED_ONLY

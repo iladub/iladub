@@ -244,3 +244,14 @@ def live_pairs(graph: Graph) -> list[tuple[str, str]]:
         if int(graph.value(f, COR.live)) > 0:
             pairs.add((str(doc), str(graph.value(f, COR.reason))))
     return sorted(pairs)
+
+
+def firing_pairs(graph: Graph) -> list[tuple[str, str]]:
+    """Sorted (document IRI, reason) pairs that fire at all: cor:live + cor:superseded > 0."""
+    pairs = set()
+    for doc, f in graph.subject_objects(COR.firing):
+        if not isinstance(doc, URIRef):
+            continue                            # snapshot nodes are not documents (spec § 8 A8)
+        if int(graph.value(f, COR["live"])) + int(graph.value(f, COR["superseded"])) > 0:
+            pairs.add((str(doc), str(graph.value(f, COR.reason))))
+    return sorted(pairs)
