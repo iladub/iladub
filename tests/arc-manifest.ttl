@@ -1275,6 +1275,16 @@ prog:criterion:tab:01 a prog:Criterion ;
 
 # FIRES 10 — apple x8 (p0 x4, p2 x4), bfs x2 (p4, p5). Both documents' 2026-08-20 adjudications
 # name it; both HOLD. R43 is the stale row noted in this section's header.
+#
+# DELETED 2026-11-28 (branch loop-b-superseded-firing-plan): the prog:blockedBy edge naming R62.
+# R62 is CLOSED: its subject, one MATRIX_AMBIGUOUS and four REGION_TILING_FAILED regions on apple
+# page 0 (2026-08-06), no longer exists. The PDF never changed (its cor:sha256 has one commit,
+# 06c6b39), and the committed apple baseline reads page 0 score 1.0, regions ignored 2 /
+# asserted 1, no escalation reason; today's 1 + 4 sit on page 2, superseded, a different set
+# that only shares the counts.
+# Per the maintainer's 2026-08-22 ruling in the R108 row, closing a residue deletes every blocking
+# edge naming it. The edges naming R43 and R44 stay: both are open. Recorded here rather than
+# silently dropped.
 prog:criterion:tab:02 a prog:Criterion ;
     prog:ofRung "tab" ;
     prog:statement "REGION_TILING_FAILED (compile.py, every escalate_region call carrying this reason string): this escalation reason is disposed — either it fires on the 7-document corpus and every firing document carries a dated cor:adjudication naming and disposing of it, or it fires nowhere on the corpus and names a collectable prog:oracleTest that exercises the path, plus a recorded reason distinguishing corpus gap from dead path." ;
@@ -1282,7 +1292,7 @@ prog:criterion:tab:02 a prog:Criterion ;
     prog:declaredOn "2026-08-20"^^xsd:date ;
     prog:met false ;
     prog:retrospective false ;
-    prog:blockedBy "R43" , "R44" , "R62" ;
+    prog:blockedBy "R43" , "R44" ;
     prog:oracleTest "tests/test_corpus.py::test_escalation_reasons_are_adjudicated" .
 
 # CORPUS-DEAD (0 firings) AND THE SILENCE IS SUPPRESSED, WHICH IS A THIRD STATE. The brief said
@@ -1338,14 +1348,30 @@ prog:criterion:tab:04 a prog:Criterion ;
 # who half of this criterion is discharged and "both adjudications HOLD" is no longer true of it.
 # apple's two are untouched and its adjudication still HOLDs, so tab:05 stays prog:met false on
 # R62 alone. The line above is the 2026-08-20 record and is kept, not repaired.
+#
+# MET 2026-11-28 on arm (a) (branch loop-b-superseded-firing-plan, plan
+# docs/superpowers/plans/2026-10-30-a-superseded-firing-disposed-by-truth.md). MATRIX_AMBIGUOUS
+# fires on one corpus document, apple, once: page 2, superseded by the page's adopted data grid,
+# no live firing anywhere. apple's 2026-11-28 cor:adjudication disposes of it BY PUBLISHER TRUTH,
+# judged against the committed baseline blob 58cbb98: truth table-1 covers page 2 and scores
+# CORRECT 57 with every other outcome 0, so cor:DisposalShape's superseded arm (4b) admits it
+# (spec 2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.3). The oracle reads it:
+# test_escalation_reasons_are_adjudicated[apple-fy2026q3-statements-MATRIX_AMBIGUOUS] passes, no
+# longer xfail.
+#
+# DELETED 2026-11-28 (branch loop-b-superseded-firing-plan): the prog:blockedBy edge naming R62,
+# this criterion's only one. R62 is CLOSED: its page-0 regions no longer exist (see the tab:02
+# note above), and per the maintainer's 2026-08-22 ruling in the R108 row, closing a residue
+# deletes every blocking edge naming it. Leaving the edge would trip arc-shapes M8 (a met
+# criterion may not be prog:blockedBy anything). Recorded here rather than silently dropped.
 prog:criterion:tab:05 a prog:Criterion ;
     prog:ofRung "tab" ;
     prog:statement "MATRIX_AMBIGUOUS (compile.py, every escalate_region call carrying this reason string): this escalation reason is disposed — either it fires on the 7-document corpus and every firing document carries a dated cor:adjudication naming and disposing of it, or it fires nowhere on the corpus and names a collectable prog:oracleTest that exercises the path, plus a recorded reason distinguishing corpus gap from dead path." ;
     prog:source "docs/superpowers/plans/2026-08-20-the-arc-has-a-denominator.md:91-97" ;
     prog:declaredOn "2026-08-20"^^xsd:date ;
-    prog:met false ;
+    prog:met true ;
+    prog:metOn "2026-11-28"^^xsd:date ;
     prog:retrospective false ;
-    prog:blockedBy "R62" ;
     prog:oracleTest "tests/test_corpus.py::test_escalation_reasons_are_adjudicated" .
 
 # THE ONE MET ROW ON THIS RUNG, and it is met on arm (b), never on silence.

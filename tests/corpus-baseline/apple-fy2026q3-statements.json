@@ -181,5 +181,10 @@
       "UNCLAIMED": 0,
       "WRONG_VALUE": 0
     }
+  },
+  "truth_pages": {
+    "table-1": [
+      2
+    ]
   }
 }

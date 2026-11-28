@@ -491,3 +491,18 @@
         cor:disposes "KIND_NOT_SUPPORTED" ;
         cor:judgedAgainst [ a cor:Snapshot ; cor:recordedIn "tests/corpus-baseline/ons-index-of-services-2026-02.json" ; cor:blob "8f913d5ce32ec8c5cbaf5f42ad9f8f635790ef67" ] ;
         cor:recordedIn "docs/superpowers/specs/2026-10-19-the-disposal-carries-its-reading-design.md" ] .
+
+#################################################################
+#  apple-fy2026q3-statements — 2026-11-28, tab:05 (loop B). The first disposal of a SUPERSEDED-only
+#  firing: it disposes of MATRIX_AMBIGUOUS and REGION_TILING_FAILED on this document, judged against
+#  the baseline blob that carries the publisher truth proving the adopted reading (cor:DisposalShape
+#  constraint (4b), spec 2026-10-29 § 5.3). Appended at the end, so no earlier line moves and every
+#  prog:source pointer into this file stays valid; the notes above are not repaired in place.
+#################################################################
+
+<urn:iladub:corpus:apple-fy2026q3-statements>
+    cor:adjudication [ cor:by "composed by Claude Opus 5.5 (agent) on branch loop-b-superseded-firing-plan; the accountable human sign-off is François Rosselet's review and merge of the commit that carries this node" ; cor:on "2026-11-28"^^xsd:date ;
+        cor:rationale "DISPOSAL OF MATRIX_AMBIGUOUS AND REGION_TILING_FAILED BY PUBLISHER TRUTH, tab:05. Both reasons fire on this document SUPERSEDED ONLY: no live ink. Measured on the snapshot named below (tests/corpus-baseline/apple-fy2026q3-statements.json at the blob it names): page index 2 holds 1 MATRIX_AMBIGUOUS and 4 REGION_TILING_FAILED regions, all five with verdict superseded, and no region on page 0 or page 1 carries either reason (each of those pages reads score 1.0, regions ignored 2 / asserted 1). Page 2's escalations were replaced by its adopted data grid, and superseded is not repaired (R259 spec 2026-09-18 § 2.1), so the disposal does not rest on their absence. It rests on the maintainer's 2026-10-29 rule: a superseded firing is disposed only when the publisher's truth proves the adopted reading on every page that ink sits on. The same snapshot records it: truth table-1 scores CORRECT 57 and every other outcome 0 (LOST, MARKED_LABEL, MISATTACHED, MISSING, REFUSED, SPURIOUS, UNCLAIMED, WRONG_VALUE), and truth_pages places table-1 on pages [2]. Every truth table covering page 2 is perfect and one covers it, so the adopted reading of page 2 is the publisher's, cell for cell. WHAT THIS DISPOSAL DOES NOT SAY. (1) It does not dispose of DATAGRID_RESIDUE, which fires LIVE on page 2 (1 region, escalated): that is tab:08's subject, and the superseded arm admits nothing about live ink. (2) The condition is sufficient, not tight (spec § 7): it proves the whole table, not that each superseded region maps to particular truth cells, so an unrelated superseded region on a perfectly-scored page would be disposed with it. (3) It is not R62's subject. R62 measured one MATRIX_AMBIGUOUS and four REGION_TILING_FAILED on page 0 on 2026-08-06; page 0 now asserts and carries neither. Today's page-2 set only shares those counts." ;
+        cor:disposes "MATRIX_AMBIGUOUS" , "REGION_TILING_FAILED" ;
+        cor:judgedAgainst [ a cor:Snapshot ; cor:recordedIn "tests/corpus-baseline/apple-fy2026q3-statements.json" ; cor:blob "58cbb98f9b806aa5aaf6dd02719bcb51f584d183" ] ;
+        cor:recordedIn "docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md" ] .
