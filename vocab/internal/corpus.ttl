@@ -307,3 +307,51 @@ corpus:snapshotOf a owl:ObjectProperty ;
     rdfs:domain corpus:Snapshot ;
     rdfs:range corpus:Document ;
     rdfs:comment "The manifest document whose corpus:file the snapshot blob's own \"pdf\" field names. Lifted, never authored (spec 2026-10-19 § 4.3), so an adjudication cannot claim a reading of a document the blob is not of."@en .
+
+#################################################################
+#  Truth tables and firing pages — publisher truth beside a snapshot (loop B, tab:05, spec 2026-10-29 § 5.2, § 3 M2)
+#################################################################
+
+corpus:onPage a owl:DatatypeProperty ;
+    rdfs:label "on page"@en ;
+    rdfs:domain corpus:Firing ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:comment "A 0-based index into the snapshot blob's `pages` list (spec M2) of a page holding a firing of this reason, of any verdict. Repeatable. LIFTED, NEVER AUTHORED: read out of the committed corpus baseline by the procedural lift and absent from every tracked .ttl (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2, § 3 M2)."@en .
+
+corpus:truth a owl:ObjectProperty ;
+    rdfs:label "truth"@en ;
+    rdfs:domain corpus:Snapshot ;
+    rdfs:range corpus:TruthTable ;
+    rdfs:comment "Attaches the publisher truth table a snapshot blob was scored against. LIFTED, NEVER AUTHORED: the table comes from the blob's `truth` block, never from a tracked .ttl (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .
+
+corpus:TruthTable a owl:Class ;
+    rdfs:label "Truth table"@en ;
+    rdfs:comment "One publisher truth table as scored in a dated snapshot blob: the pages it covers and an outcome count per outcome. LIFTED, NEVER AUTHORED: a reading of the blob, never a node written in a tracked .ttl (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .
+
+corpus:coversPage a owl:DatatypeProperty ;
+    rdfs:label "covers page"@en ;
+    rdfs:domain corpus:TruthTable ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:comment "A 0-based page index that the truth table covers, as recorded beside `truth` in the blob (`truth_pages`). Repeatable. LIFTED, NEVER AUTHORED (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .
+
+corpus:outcomeCount a owl:ObjectProperty ;
+    rdfs:label "outcome count"@en ;
+    rdfs:domain corpus:TruthTable ;
+    rdfs:range corpus:OutcomeCount ;
+    rdfs:comment "Attaches one (outcome, count) pair of a truth table; one per outcome the blob names. LIFTED, NEVER AUTHORED (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .
+
+corpus:OutcomeCount a owl:Class ;
+    rdfs:label "Outcome count"@en ;
+    rdfs:comment "One (outcome, count) pair of a truth table. A pair rather than one property per outcome, deliberately (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2): the membrane's rule that no other outcome is above 0 must hold over outcomes nobody has named yet. A property per outcome would silently admit a tenth outcome the shape does not list; a pair is refused by the generic test that the outcome is not CORRECT while its count is above 0. LIFTED, NEVER AUTHORED."@en .
+
+corpus:outcome a owl:DatatypeProperty ;
+    rdfs:label "outcome"@en ;
+    rdfs:domain corpus:OutcomeCount ;
+    rdfs:range rdfs:Literal ;
+    rdfs:comment "The outcome key exactly as the blob spells it (\"CORRECT\", \"UNCLAIMED\", ...), never normalised. LIFTED, NEVER AUTHORED (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .
+
+corpus:count a owl:DatatypeProperty ;
+    rdfs:label "count"@en ;
+    rdfs:domain corpus:OutcomeCount ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:comment "How many truth-table entries had this outcome. LIFTED, NEVER AUTHORED (spec docs/superpowers/specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md § 5.2)."@en .

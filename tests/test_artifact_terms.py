@@ -398,6 +398,9 @@ _SURPLUS_IN_CENSUS = {
     # asymmetry from srccite:Citation's, which turned on seven properties appearing only
     # inside an `sh:select` string; do not read the two as one rule.
     DOCGOV + "FigureOccurrence", DOCGOV + "Reading",
+    # 2026-11-28, loop B task 2: two CLASSES demanded only as the rdfs:domain/range of the eight
+    # new corpus: terms in the live vocabulary, like cor:Firing; no shape names them yet.
+    CORPUS + "TruthTable", CORPUS + "OutcomeCount",
 }
 
 #: 2026-10-31 (synthetic contract set). `syn:` is demanded only by files OUTSIDE the 136-artifact
@@ -491,7 +494,12 @@ def test_the_census_chain_from_53_to_57_with_every_step_earned():
     # live count moves by 52; they join the surplus as `_syn_declared()`, which is exactly them.
     assert len(_syn_declared()) == 52
     assert len(_census_over(_pre_loop_artifacts())) == 75
-    assert len(_census()) == 133
+    # 75 / 135 since loop B task 2 (MEASURED): the eight truth-table / firing-page terms are
+    # declared in `vocab/internal/corpus.ttl` and demanded by no shape yet, so the historical count
+    # does not move (75). Two CLASSES, corpus:TruthTable and corpus:OutcomeCount, are demanded as
+    # the domain/range of the new properties, so the live count moves by two (133 -> 135) and they
+    # join `_SURPLUS_IN_CENSUS`, like cor:Firing. The six properties are demanded by nothing.
+    assert len(_census()) == 135
     assert _census() - _census_over(_pre_loop_artifacts()) == _SURPLUS_IN_CENSUS | _syn_declared()
 
 
