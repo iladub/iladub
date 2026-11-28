@@ -161,6 +161,10 @@ def _ordered(g: Graph, nodes):
     return sorted(nodes, key=lambda n: int(g.value(n, SYN.order)))
 
 
+def truth_from_graph(g: Graph) -> Truth:
+    return _from_turtle(g)
+
+
 def _from_turtle(g: Graph) -> Truth:
     (doc,) = list(g.subjects(RDF.type, SYN.Truth))
     seed = g.value(doc, SYN.seed)
