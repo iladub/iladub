@@ -74,7 +74,7 @@ the oracle must not build it.
 
 | id | channel | catches (hypothesis) | carried today? (measured 2026-11-28) |
 |----|---------|----------------------|--------------------------------------|
-| C1 | printed total outside the grid, with a label | column swap, header misattribution | **No.** 4 asserted `tab:PrintedTotal` in the whole corpus, all in cbh-stem, all bare numbers with no words (`374,904`, `737,289`, `660,363`, `178,708`; p0 L20/42/63/74). `totals.py` carries cellText and aggregates only. Other 10 documents: 0. |
+| C1 | printed total outside the grid, with a label | column swap, header misattribution | **No.** 5 `tab:PrintedTotal` in the whole corpus, all in cbh-stem: 4 table-level (`374,904`, `737,289`, `660,363`, `178,708`; p0 L20/42/63/74) and 1 grand total (`1,951,264`), all bare numbers. No PrintedTotal carries a label predicate (census). Other 10 documents: 0. |
 | C2a | restatement in prose, grounded to the same concept IRI | column swap, row shift, misattribution | **No.** `ground.ground_concept` is called in `src/iladub/etkl` only from `federate.py:50`, and nothing in `src/iladub` calls `federate`. |
 | C2b | restatement in another table, same (label, value) | as C2a | Not linked by the compile; would be a string match over asserted header text. Its use as the oracle's only role channel was option (b), rejected by the owner. |
 | C3 | header-declared kind vs `tab:columnFamily` | swaps between columns of different kinds only | **Partial.** One emitter, `datagrid.py:737` (`emit_data_grid`), whose only caller is the data-grid fallback at `compile.py:1921`. Datagrid regions per baseline: fed 5, caltrain 4, bfs 3, ons 2, who-covid 2, apple 1, the other five 0 — graincorp-stem, the worked case, among them. An upper bound: a column carries a family only when `col.family` is set. |
@@ -153,3 +153,6 @@ plus per-document counts of role-bearing facts and of those reached by C0 and by
 from one serial local compile of the 11 documents (the memory `corpus-runs-are-serial`), read by a
 SPARQL `SELECT` script in `scripts/`. The numbers are not predicted, but no number they could take
 reopens M1, so the census cannot refute this plan.
+
+**Done (2026-11-28):** `docs/superpowers/2026-11-28-redundancy-census.md`. 0 of 8,772 facts are reached
+by a role-binding channel; 6,180 are reached by C0, C1u or one-sided C3.
