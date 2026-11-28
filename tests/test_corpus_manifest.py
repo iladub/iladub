@@ -342,6 +342,28 @@ def _live_elsewhere(d):
     d["pages"][0]["regions"].append({**ma, "verdict": "escalated"})
 
 
+def _ma_also_on(*pages):
+    """MATRIX_AMBIGUOUS's superseded region copied onto each of `pages` too: the firing then sits
+    on page 2 (covered perfectly by table-1) and on every page named here."""
+    def mutate(d):
+        (ma,) = [r for p in d["pages"] for r in p["regions"] if r.get("reason") == "MATRIX_AMBIGUOUS"]
+        for page in pages:
+            d["pages"][page]["regions"].append(dict(ma))
+    return mutate
+
+
+def _then(*mutations):
+    return lambda d: [m(d) for m in mutations]
+
+
+def _table_on(name, page, **outcomes):
+    """A further truth table covering `page`: table-1's outcomes, overridden by `outcomes`."""
+    def mutate(d):
+        d["truth"][name] = {**d["truth"]["table-1"], **outcomes}
+        d["truth_pages"][name] = [page]
+    return mutate
+
+
 @pytest.mark.parametrize("mutate, expected", [
     pytest.param(lambda d: None, set(), id="O3-control-real-blob"),
     pytest.param(_drop("truth", "truth_pages"), {M4}, id="O1-no-truth"),
@@ -353,9 +375,32 @@ def _live_elsewhere(d):
     pytest.param(_set_outcome("MARKED_LABEL", 1), {M4I}, id="RF4-marked-label"),
     pytest.param(_second_table, {M4I}, id="RF1-two-tables"),
     pytest.param(_live_elsewhere, set(), id="RF5-live-elsewhere"),
+    # Final review, item 3: "EVERY page" is per page. Page 2 stays perfectly covered by table-1.
+    pytest.param(_then(_ma_also_on(0), _table_on("table-2", 0)), set(),
+                 id="two-pages-both-perfect"),                                   # control
+    pytest.param(_ma_also_on(0), {M4U}, id="two-pages-one-uncovered"),
+    pytest.param(_then(_ma_also_on(0), _table_on("table-2", 0, LOST=1)), {M4I},
+                 id="two-pages-one-imperfect"),
+    pytest.param(_then(_ma_also_on(0, 1), _table_on("table-2", 1, LOST=1)), {M4U, M4I},
+                 id="three-pages-uncovered-and-imperfect"),
 ])
 def test_superseded_arm_disposal(tmp_path, mutate, expected):
     assert _d2_refusals(_apple_variant(tmp_path, mutate)) == expected
+
+
+def test_superseded_firing_without_a_page_fails_closed(tmp_path):
+    """Final review, item 2: a superseded firing carrying NO cor:onPage, in a snapshot that holds
+    truth, must not be admitted vacuously ("every page" over an empty set) while M4 stands aside:
+    that would be disposal by absence (spec § 2). Today's lift always emits onPage, so the state is
+    built at graph level: the cor:onPage triples are removed from the lifted firing."""
+    g = _apple_variant(tmp_path, lambda d: None)
+    assert _d2_refusals(g) == set()                                              # control
+    (snap,) = set(g.objects(None, COR.judgedAgainst))
+    (ma,) = [f for f in g.objects(snap, COR.firing)
+             if str(g.value(f, COR.reason)) == "MATRIX_AMBIGUOUS"]
+    assert list(g.objects(ma, COR.onPage))                                       # something to drop
+    g.remove((ma, COR.onPage, None))
+    assert _d2_refusals(g) == {M4U}
 
 
 def test_apple_superseded_disposal_is_admitted_on_the_real_manifest():

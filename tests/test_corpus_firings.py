@@ -425,17 +425,22 @@ def test_truth_count_not_a_nonnegative_int_raises(tmp_path, bad):
 def test_real_apple_snapshot_lifts_its_truth_table():
     """Real blob: a cor:judgedAgainst for apple at HEAD's baseline blob (as
     test_corpus_manifest._with_disposal injects one). Its one table covers page 2, 57 CORRECT,
-    every other outcome 0."""
+    every other outcome 0. The manifest carries apple's own snapshot node too (since the loop-B
+    adjudication), so the snapshot under test is selected through the injected adjudication,
+    never as "the" snapshotOf apple."""
     apple = "urn:iladub:corpus:apple-fy2026q3-statements"
     path = "tests/corpus-baseline/apple-fy2026q3-statements.json"
     blob = _git(REPO, "rev-parse", f"HEAD:{path}")
+    injected = "urn:test:apple-head-adjudication"
     m = Graph().parse(REPO / "tests" / "corpus-manifest.ttl", format="turtle")
     m.parse(data=f"""@prefix cor: <https://w3id.org/iladub/corpus#> .
-        <{apple}> cor:adjudication [ cor:by "t" ; cor:disposes "MATRIX_AMBIGUOUS" ;
+        <{apple}> cor:adjudication <{injected}> .
+        <{injected}> cor:by "t" ; cor:disposes "MATRIX_AMBIGUOUS" ;
             cor:judgedAgainst [ a cor:Snapshot ; cor:recordedIn "{path}" ;
-                                cor:blob "{blob}" ] ] .""", format="turtle")
+                                cor:blob "{blob}" ] .""", format="turtle")
     g = lift_snapshots(m)
-    (s,) = list(g.subjects(COR.snapshotOf, URIRef(apple)))
+    s = m.value(URIRef(injected), COR.judgedAgainst)
+    assert s is not None and (s, COR.snapshotOf, URIRef(apple)) in g   # None would wildcard-match
     ((_, pages, pairs),) = _tables(g, s)
     assert pages == {2}
     assert ("CORRECT", 57) in pairs

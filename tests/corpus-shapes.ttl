@@ -145,6 +145,11 @@ cor:OutcomeCountShape a sh:NodeShape ;
 # and refuses a reason with no live ink that has no superseded ink either, or whose snapshot holds
 # no truth; (4u) refuses a firing page no table covers; (4i) refuses one covered by an imperfect
 # table. The reason join stays ?reason = ?value; page joins use value equality the same way.
+# 2026-11-28 (final review): (4u) FAILS CLOSED on a superseded firing that carries no cor:onPage
+# at all. "Every page covered" over an empty set of pages is vacuously true, and (4) stands aside
+# once truth exists, so without this guard such a firing would be disposed by absence (spec § 2).
+# cor:FiringShape gives cor:onPage no minCount and the lift always emits it, so the guard sits here,
+# where the disposal is judged; pinned by test_superseded_firing_without_a_page_fails_closed.
 cor:DisposalShape a sh:NodeShape ;
     sh:targetSubjectsOf cor:disposes ;
     sh:property [ sh:path cor:judgedAgainst ; sh:minCount 1 ; sh:maxCount 1 ;
@@ -196,11 +201,13 @@ cor:DisposalShape a sh:NodeShape ;
                    cor:live ?n .
                 FILTER(?reason = ?value && ?n > 0) }
             FILTER EXISTS { ?snap cor:truth ?any }
-            ?s cor:onPage ?p .
-            FILTER NOT EXISTS {
-                ?snap cor:truth ?t .
-                ?t cor:coversPage ?q .
-                FILTER(?q = ?p) } }""" ] ;
+            FILTER (NOT EXISTS { ?s cor:onPage ?anyPage }
+                    || EXISTS {
+                        ?s cor:onPage ?p .
+                        FILTER NOT EXISTS {
+                            ?snap cor:truth ?t .
+                            ?t cor:coversPage ?q .
+                            FILTER(?q = ?p) } } ) }""" ] ;
     sh:sparql [
         sh:message "cor:disposes names a reason whose ink in the snapshot is superseded only, on a page covered by a truth table that is not perfect (CORRECT is 0, or another outcome is above 0)" ;
         sh:prefixes cor:prefixes ;
