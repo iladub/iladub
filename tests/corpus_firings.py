@@ -13,6 +13,15 @@ dated git blob (`git cat-file`) and the first-parent history of origin/main (`gi
 emits the facts it finds -- the blob's constant-reason counts, which manifest document its "pdf"
 names, and whether the blob is durable. Irreducible to AXIOM for the same reason: git's object store
 is not a graph. It judges nothing; admissibility of the disposal over these facts is SHACL (D2).
+
+Loop B (tab:05, spec 2026-10-29 § 5.2, § 3 M2; 2026-11-28): both lifts also emit, per firing, the
+0-based page indices (the blob's `pages` order) carrying that reason under any verdict, from the
+one shared counting core so the two cannot drift. lift_snapshots now also emits the blob's truth
+tables -- one cor:TruthTable per key of `truth`, with the pages `truth_pages` records and one
+outcome/count pair per outcome the blob names. Same PROCEDURAL class, for the same reason: the
+input is a git blob of JSON, not a graph. It judges nothing -- whether a table proves a reading is
+SHACL's question, never the lift's. A blob with `truth` but no `truth_pages` (every blob written
+before the pages were recorded) yields no table: pages that were never read are not invented.
 """
 from __future__ import annotations
 
@@ -52,11 +61,14 @@ def _docs_by_pdf(manifest: Graph) -> dict[str, URIRef]:
     return docs
 
 
-def _count_firings(pdf: str, data: dict) -> tuple[Counter, Counter]:
-    """The one counting core: constant-reason regions by verdict (shared by both lifts)."""
+def _count_firings(pdf: str, data: dict) -> tuple[Counter, Counter, dict[str, set[int]]]:
+    """The one counting core: constant-reason regions by verdict, and per reason the set of page
+    indices (spec M2: a page's index in the blob's `pages` list) carrying it under any verdict.
+    Shared by both lifts so their counts and pages cannot drift. One pass, linear in regions."""
     live: Counter = Counter()
     sup: Counter = Counter()
-    for page in data["pages"]:
+    pages: dict[str, set[int]] = {}
+    for index, page in enumerate(data["pages"]):
         for region in page["regions"]:
             reason = region.get("reason")
             if not isinstance(reason, str) or not _CONSTANT.fullmatch(reason):
@@ -70,10 +82,12 @@ def _count_firings(pdf: str, data: dict) -> tuple[Counter, Counter]:
                 raise ValueError(
                     f"{pdf}: constant reason {reason} has verdict {verdict!r}, "
                     "expected 'escalated' or 'superseded'")
-    return live, sup
+            pages.setdefault(reason, set()).add(index)
+    return live, sup, pages
 
 
-def _emit_firings(out: Graph, subject, live: Counter, sup: Counter, recorded_in: str) -> None:
+def _emit_firings(out: Graph, subject, live: Counter, sup: Counter, pages: dict[str, set[int]],
+                  recorded_in: str) -> None:
     for reason in sorted(set(live) | set(sup)):
         f = BNode()
         out.add((subject, COR.firing, f))
@@ -82,6 +96,8 @@ def _emit_firings(out: Graph, subject, live: Counter, sup: Counter, recorded_in:
         out.add((f, COR.live, Literal(live[reason], datatype=XSD.nonNegativeInteger)))
         out.add((f, COR.superseded, Literal(sup[reason], datatype=XSD.nonNegativeInteger)))
         out.add((f, COR.recordedIn, Literal(recorded_in)))
+        for index in sorted(pages[reason]):
+            out.add((f, COR.onPage, Literal(index, datatype=XSD.nonNegativeInteger)))
 
 
 def lift_firings(manifest: Graph, baseline_dir: Path) -> Graph:
@@ -104,8 +120,8 @@ def lift_firings(manifest: Graph, baseline_dir: Path) -> Graph:
 
     out = Graph()
     for pdf, (path, data) in sorted(scoped.items()):
-        live, sup = _count_firings(pdf, data)
-        _emit_firings(out, URIRef(docs[pdf]), live, sup, _recorded_in(path))
+        live, sup, pages = _count_firings(pdf, data)
+        _emit_firings(out, URIRef(docs[pdf]), live, sup, pages, _recorded_in(path))
     return out
 
 
@@ -146,9 +162,50 @@ def _durable(repo: Path, path: str, blob: str) -> bool:
     return blob in _main_blobs(str(Path(repo).resolve()), main_sha, path)
 
 
+def _nonnegative_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool) and x >= 0
+
+
+def _emit_truth(out: Graph, snap, data: dict, where: str) -> None:
+    """One cor:TruthTable per table the blob's `truth` names, with the pages `truth_pages` records
+    and one cor:OutcomeCount per outcome. PROCEDURAL extraction-side guards (CLAUDE.md § Producer-
+    side guards): the membrane never sees this JSON, so a malformed block fails here, naming the
+    snapshot. `truth` without `truth_pages` is an old blob and yields nothing (Review Focus 2)."""
+    if "truth_pages" not in data:
+        return
+    truth, truth_pages = data.get("truth"), data["truth_pages"]
+    if not isinstance(truth, dict) or not isinstance(truth_pages, dict):
+        raise ValueError(f"snapshot {where}: \"truth_pages\" needs a \"truth\" object beside it, "
+                         f"both JSON objects")
+    if set(truth) != set(truth_pages):
+        raise ValueError(f"snapshot {where}: \"truth\" and \"truth_pages\" name different tables: "
+                         f"{sorted(truth)} vs {sorted(truth_pages)}")
+    for name in sorted(truth):
+        counts, covered = truth[name], truth_pages[name]
+        if not isinstance(counts, dict) or not isinstance(covered, list):
+            raise ValueError(f"snapshot {where}: table {name!r} needs an outcome object and a "
+                             f"page list")
+        bad = [x for x in [*counts.values(), *covered] if not _nonnegative_int(x)]
+        if bad:
+            raise ValueError(f"snapshot {where}: table {name!r} holds a count or page that is not a "
+                             f"non-negative int: {bad!r}")
+        t = BNode()
+        out.add((snap, COR.truth, t))
+        out.add((t, RDF.type, COR.TruthTable))
+        for index in sorted(set(covered)):
+            out.add((t, COR.coversPage, Literal(index, datatype=XSD.nonNegativeInteger)))
+        for outcome in sorted(counts):
+            oc = BNode()
+            out.add((t, COR.outcomeCount, oc))
+            out.add((oc, RDF.type, COR.OutcomeCount))
+            out.add((oc, COR.outcome, Literal(outcome)))
+            # COR["count"], never COR.count: Namespace is a str, so .count is str.count.
+            out.add((oc, COR["count"], Literal(counts[outcome], datatype=XSD.nonNegativeInteger)))
+
+
 def lift_snapshots(manifest: Graph, repo: Path = _REPO) -> Graph:
     """Return only the lifted triples for each cor:judgedAgainst snapshot, attached to the same node:
-    its blob's firings, cor:snapshotOf, cor:durable."""
+    its blob's firings (with their pages), its truth tables, cor:snapshotOf, cor:durable."""
     snaps = sorted(set(manifest.objects(None, COR.judgedAgainst)))
     out = Graph()
     if not snaps:
@@ -170,8 +227,9 @@ def lift_snapshots(manifest: Graph, repo: Path = _REPO) -> Graph:
         pdf = data.get("pdf")
         if pdf not in docs:
             raise ValueError(f"snapshot {path}@{blob}: pdf {pdf!r} matches no manifest cor:file")
-        live, sup = _count_firings(pdf, data)
-        _emit_firings(out, snap, live, sup, f"{path}@{blob}")
+        live, sup, pages = _count_firings(pdf, data)
+        _emit_firings(out, snap, live, sup, pages, f"{path}@{blob}")
+        _emit_truth(out, snap, data, f"{path}@{blob}")
         out.add((snap, COR.snapshotOf, URIRef(docs[pdf])))
         out.add((snap, COR.durable, Literal(_durable(repo, path, blob), datatype=XSD.boolean)))
     return out

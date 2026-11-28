@@ -398,9 +398,11 @@ _SURPLUS_IN_CENSUS = {
     # asymmetry from srccite:Citation's, which turned on seven properties appearing only
     # inside an `sh:select` string; do not read the two as one rule.
     DOCGOV + "FigureOccurrence", DOCGOV + "Reading",
-    # 2026-11-28, loop B task 2: two CLASSES demanded only as the rdfs:domain/range of the eight
-    # new corpus: terms in the live vocabulary, like cor:Firing; no shape names them yet.
-    CORPUS + "TruthTable", CORPUS + "OutcomeCount",
+    # 2026-11-28, loop B task 2 added CORPUS + "TruthTable" and CORPUS + "OutcomeCount" here, as
+    # classes demanded only as the rdfs:domain/range of the eight new corpus: terms in the live
+    # vocabulary. 2026-11-28, loop B task 4 (MEASURED) removed them again: `tests/corpus-shapes.ttl`,
+    # INSIDE the 136-artifact tree, now names both as sh:targetClass (TruthTableShape,
+    # OutcomeCountShape), so they are demanded there and are no longer live-census surplus.
 }
 
 #: 2026-10-31 (synthetic contract set). `syn:` is demanded only by files OUTSIDE the 136-artifact
@@ -493,13 +495,19 @@ def test_the_census_chain_from_53_to_57_with_every_step_earned():
     # demanded only outside the 136-artifact tree, so the historical count does not move and the
     # live count moves by 52; they join the surplus as `_syn_declared()`, which is exactly them.
     assert len(_syn_declared()) == 52
-    assert len(_census_over(_pre_loop_artifacts())) == 75
     # 75 / 135 since loop B task 2 (MEASURED): the eight truth-table / firing-page terms are
     # declared in `vocab/internal/corpus.ttl` and demanded by no shape yet, so the historical count
     # does not move (75). Two CLASSES, corpus:TruthTable and corpus:OutcomeCount, are demanded as
     # the domain/range of the new properties, so the live count moves by two (133 -> 135) and they
     # join `_SURPLUS_IN_CENSUS`, like cor:Firing. The six properties are demanded by nothing.
-    assert len(_census()) == 135
+    # 82 / 140 since loop B task 4 (MEASURED, 2026-11-28): `tests/corpus-shapes.ttl`, INSIDE the
+    # tree, gains five sh:path uses -- cor:onPage (FiringShape), cor:coversPage, cor:outcomeCount
+    # (TruthTableShape), cor:outcome, cor:count (OutcomeCountShape) -- and two sh:targetClass uses,
+    # cor:TruthTable and cor:OutcomeCount. All seven are now demanded in the historical tree, so it
+    # moves by seven (75 -> 82). The five properties are new to the live census (135 -> 140); the two
+    # classes were already in it, so they LEAVE `_SURPLUS_IN_CENSUS` instead of moving the count.
+    assert len(_census_over(_pre_loop_artifacts())) == 82
+    assert len(_census()) == 140
     assert _census() - _census_over(_pre_loop_artifacts()) == _SURPLUS_IN_CENSUS | _syn_declared()
 
 
@@ -587,8 +595,10 @@ def test_the_path_traversal_adds_exactly_two_terms():
     71 since R259 task 1 (four cor: firing terms, same way); 72 since R259 task 3
     (cor:disposes, demanded by DisposalShape, same way); 73 since tab:07 task 2
     (cor:judgedAgainst, a sh:path of DisposalShape, same way); 75 since tab:07 task 4
-    (cor:Snapshot and cor:blob, used by the two real disposals in the manifest)."""
-    assert len(_census_over(_pre_loop_artifacts())) == 75
+    (cor:Snapshot and cor:blob, used by the two real disposals in the manifest); 82 since loop B
+    task 4, 2026-11-28 (cor:onPage, :coversPage, :outcomeCount, :outcome, :count as sh:path and
+    cor:TruthTable, :OutcomeCount as sh:targetClass in `tests/corpus-shapes.ttl`, same way)."""
+    assert len(_census_over(_pre_loop_artifacts())) == 82
     assert {DOCGOV + "cites", DOCGOV + "citesExternal"} <= _census()
 
 

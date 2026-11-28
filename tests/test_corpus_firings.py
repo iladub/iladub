@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from pyshacl import validate
-from rdflib import Graph, Namespace, URIRef, Literal
+from rdflib import RDF, Graph, Namespace, URIRef, Literal
 from rdflib.namespace import XSD
 
 from tests.corpus_firings import lift_firings, lift_snapshots, live_pairs
@@ -320,3 +320,153 @@ def test_snapshot_blob_that_is_not_a_json_object_raises(tmp_path):
     blob = _git(repo, "hash-object", "-w", "list.json").strip()
     with pytest.raises(ValueError, match="not a JSON object"):
         lift_snapshots(_manifest(blob), repo=repo)
+
+
+# --- loop B task 4 (tab:05, spec 2026-10-29 § 5.2, § 3 M2): the lift carries pages and truth.
+def _commit_json(repo, data, msg):
+    """Write an arbitrary dict to _PATH, commit it, and return its blob (Task 5 reuses this)."""
+    p = repo / _PATH
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data))
+    _git(repo, "add", _PATH)
+    _git(repo, "commit", "-q", "-m", msg)
+    return _git(repo, "rev-parse", f"HEAD:{_PATH}")
+
+
+def _pages(*pages):
+    return [{"regions": [{"reason": r, "verdict": v} for r, v in regions]} for regions in pages]
+
+
+def _truth_blob(**extra):
+    return {"pdf": "corpus/fam/a.pdf", "pages": _pages([("R_X", "escalated")]), **extra}
+
+
+def _snapshot_of(tmp_path, data):
+    repo = _repo(tmp_path)
+    blob = _commit_json(repo, data, "1")
+    _publish(repo)
+    return lift_snapshots(_manifest(blob), repo=repo), blob
+
+
+def _on_pages(g, f):
+    return {int(p) for p in g.objects(f, COR.onPage)}
+
+
+def _tables(g, snap):
+    return [(t, {int(p) for p in g.objects(t, COR.coversPage)},
+             {(str(g.value(oc, COR.outcome)), int(g.value(oc, COR["count"])))
+              for oc in g.objects(t, COR.outcomeCount)})
+            for t in g.objects(snap, COR.truth)]
+
+
+def test_snapshot_firing_carries_every_page_of_its_reason(tmp_path):
+    g, _ = _snapshot_of(tmp_path, {"pdf": "corpus/fam/a.pdf", "pages": _pages(
+        [("R_X", "escalated")], [("R_X", "superseded")])})
+    (f,) = [f for f in g.objects(_snap(g), COR.firing) if str(g.value(f, COR.reason)) == "R_X"]
+    assert _on_pages(g, f) == {0, 1}
+    assert all(p.datatype == XSD.nonNegativeInteger for p in g.objects(f, COR.onPage))
+
+
+def test_real_lift_firings_carries_apple_matrix_ambiguous_page():
+    """Real input (spec § 6, second bullet): apple's MATRIX_AMBIGUOUS fires on page 2 only."""
+    g = lift_firings(Graph().parse(REPO / "tests" / "corpus-manifest.ttl", format="turtle"),
+                     REPO / "tests" / "corpus-baseline")
+    apple = URIRef("urn:iladub:corpus:apple-fy2026q3-statements")
+    (f,) = [f for f in g.objects(apple, COR.firing)
+            if str(g.value(f, COR.reason)) == "MATRIX_AMBIGUOUS"]
+    assert _on_pages(g, f) == {2}
+    assert list(g.objects(None, COR.truth)) == []          # lift_firings gains no truth
+
+
+def test_snapshot_lifts_its_truth_table(tmp_path):
+    g, _ = _snapshot_of(tmp_path, _truth_blob(truth={"t": {"CORRECT": 3, "LOST": 0}},
+                                              truth_pages={"t": [1]}))
+    s = _snap(g)
+    ((t, pages, pairs),) = _tables(g, s)
+    assert (t, RDF.type, COR.TruthTable) in g
+    assert pages == {1}
+    assert pairs == {("CORRECT", 3), ("LOST", 0)}
+    assert all((oc, RDF.type, COR.OutcomeCount) in g for oc in g.objects(t, COR.outcomeCount))
+
+
+def test_truth_without_truth_pages_lifts_no_table(tmp_path):             # Review Focus 2
+    g, _ = _snapshot_of(tmp_path, _truth_blob(truth={"t": {"CORRECT": 3, "LOST": 0}}))
+    assert list(g.triples((None, COR.truth, None))) == []
+    assert list(g.subjects(RDF.type, COR.TruthTable)) == []
+
+
+def test_truth_pages_naming_another_table_raises(tmp_path):              # Review Focus 3
+    repo = _repo(tmp_path)
+    blob = _commit_json(repo, _truth_blob(truth={"t": {"CORRECT": 3}},
+                                          truth_pages={"other": [1]}), "1")
+    _publish(repo)
+    with pytest.raises(ValueError, match=rf"{_PATH}@{blob}"):
+        lift_snapshots(_manifest(blob), repo=repo)
+
+
+def test_truth_pages_without_truth_raises(tmp_path):                     # Review Focus 3
+    repo = _repo(tmp_path)
+    blob = _commit_json(repo, _truth_blob(truth_pages={"t": [1]}), "1")
+    _publish(repo)
+    with pytest.raises(ValueError, match=rf"{_PATH}@{blob}"):
+        lift_snapshots(_manifest(blob), repo=repo)
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, "3", True, None])
+def test_truth_count_not_a_nonnegative_int_raises(tmp_path, bad):
+    repo = _repo(tmp_path)
+    blob = _commit_json(repo, _truth_blob(truth={"t": {"CORRECT": bad}},
+                                          truth_pages={"t": [1]}), "1")
+    _publish(repo)
+    with pytest.raises(ValueError, match=rf"{_PATH}@{blob}"):
+        lift_snapshots(_manifest(blob), repo=repo)
+
+
+def test_real_apple_snapshot_lifts_its_truth_table():
+    """Real blob: a cor:judgedAgainst for apple at HEAD's baseline blob (as
+    test_corpus_manifest._with_disposal injects one). Its one table covers page 2, 57 CORRECT,
+    every other outcome 0."""
+    apple = "urn:iladub:corpus:apple-fy2026q3-statements"
+    path = "tests/corpus-baseline/apple-fy2026q3-statements.json"
+    blob = _git(REPO, "rev-parse", f"HEAD:{path}")
+    m = Graph().parse(REPO / "tests" / "corpus-manifest.ttl", format="turtle")
+    m.parse(data=f"""@prefix cor: <https://w3id.org/iladub/corpus#> .
+        <{apple}> cor:adjudication [ cor:by "t" ; cor:disposes "MATRIX_AMBIGUOUS" ;
+            cor:judgedAgainst [ a cor:Snapshot ; cor:recordedIn "{path}" ;
+                                cor:blob "{blob}" ] ] .""", format="turtle")
+    g = lift_snapshots(m)
+    (s,) = list(g.subjects(COR.snapshotOf, URIRef(apple)))
+    ((_, pages, pairs),) = _tables(g, s)
+    assert pages == {2}
+    assert ("CORRECT", 57) in pairs
+    assert len(pairs) > 1 and all(n == 0 for k, n in pairs if k != "CORRECT")
+
+
+def _shapes_conform(g):
+    ok, _, report = validate(g, shacl_graph=Graph().parse(REPO / "tests" / "corpus-shapes.ttl",
+                             format="turtle"), inference="rdfs", advanced=True)
+    return ok, report
+
+
+def test_lifted_truth_table_conforms(tmp_path):
+    g, _ = _snapshot_of(tmp_path, _truth_blob(truth={"t": {"CORRECT": 3, "LOST": 0}},
+                                              truth_pages={"t": [1]}))
+    ok, report = _shapes_conform(g)
+    assert ok, report
+
+
+@pytest.mark.parametrize("drop", [
+    'cor:coversPage "1"^^xsd:nonNegativeInteger ;',                                # no page
+    'cor:outcomeCount [ a cor:OutcomeCount ; cor:outcome "CORRECT" ; '
+    'cor:count "3"^^xsd:nonNegativeInteger ] ;',                                   # no count pair
+    'cor:count "3"^^xsd:nonNegativeInteger'])                                      # pair, no count
+def test_truth_table_shapes_refuse_a_malformed_table(drop):
+    ttl = ('@prefix cor: <https://w3id.org/iladub/corpus#> .\n'
+           '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n'
+           '[] a cor:TruthTable ; cor:coversPage "1"^^xsd:nonNegativeInteger ; '
+           'cor:outcomeCount [ a cor:OutcomeCount ; cor:outcome "CORRECT" ; '
+           'cor:count "3"^^xsd:nonNegativeInteger ] ; .')
+    assert _shapes_conform(Graph().parse(data=ttl, format="turtle"))[0]     # control
+    assert drop in ttl
+    ok, _ = _shapes_conform(Graph().parse(data=ttl.replace(drop, "", 1), format="turtle"))
+    assert not ok

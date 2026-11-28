@@ -86,7 +86,26 @@ cor:FiringShape a sh:NodeShape ;
                   sh:datatype xsd:nonNegativeInteger ] ;
     sh:property [ sh:path cor:superseded ; sh:minCount 1 ; sh:maxCount 1 ;
                   sh:datatype xsd:nonNegativeInteger ] ;
-    sh:property [ sh:path cor:recordedIn ; sh:minCount 1 ] .
+    sh:property [ sh:path cor:recordedIn ; sh:minCount 1 ] ;
+    # cor:onPage (loop B, tab:05, spec 2026-10-29 § 5.2, M2; 2026-11-28): a 0-based page index of the
+    # lifted blob. Well-formedness only, and deliberately NO sh:minCount -- an authored firing in a
+    # negative test carries no page, and pages are what the lift reads, not what a firing must have.
+    sh:property [ sh:path cor:onPage ; sh:datatype xsd:nonNegativeInteger ] .
+
+# A truth table is LIFTED from a snapshot blob's "truth" + "truth_pages" (loop B, tab:05, spec
+# 2026-10-29 § 5.2; 2026-11-28). Well-formedness only (closed world, D1): a table covers at least one
+# page and holds at least one outcome count, and each count is exactly one outcome with exactly one
+# non-negative count. Whether a table PROVES a reading is cor:DisposalShape's question, not this one.
+cor:TruthTableShape a sh:NodeShape ;
+    sh:targetClass cor:TruthTable ;
+    sh:property [ sh:path cor:coversPage ; sh:minCount 1 ; sh:datatype xsd:nonNegativeInteger ] ;
+    sh:property [ sh:path cor:outcomeCount ; sh:minCount 1 ] .
+
+cor:OutcomeCountShape a sh:NodeShape ;
+    sh:targetClass cor:OutcomeCount ;
+    sh:property [ sh:path cor:outcome ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path cor:count ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:datatype xsd:nonNegativeInteger ] .
 
 # A disposal is an AUTHORED judgement on a LIFTED fact, judged at the reading it was made
 # against (spec 2026-10-19 § 4.4; R323 as ruled by the maintainer; supersedes the spec 2026-09-18
