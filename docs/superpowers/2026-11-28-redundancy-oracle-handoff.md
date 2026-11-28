@@ -60,3 +60,31 @@ by an error-planting harness, before any NEURAL/JEPA proposer exists.
 - Every claim in the paper beyond what the fetch agent read verbatim. The appendix was read only
   through a summary.
 - Scheduling against the owner's order (loop B → scan triage → router A2).
+
+## 6. Part 5, run (2026-11-28, the next session): REFUTED → (a)
+
+The caption check ran and refuted (c). No corpus `tab:PrintedTotal` carries caption text, so a
+"which column does this total name?" question has nothing to bind.
+
+- Asserted `tab:PrintedTotal` per committed baseline (`grep -c 'tab#PrintedTotal'
+  tests/corpus-baseline/*.json`): cbh-stem **4**, the other ten **0** (graincorp-stem, apple and fed
+  included).
+- The four cbh lines (pdfplumber, `corpus/ag-trade/cbh-stem-2026-08-03.pdf` p0) are bare numbers, no
+  words: `374,904` (L20, Geraldton), `737,289` (L42, Kwinana), `660,363` (L63, Albany), `178,708`
+  (L74, Esperance).
+- Every line containing "total" in the 7 corpus PDFs plus fed and who-covid is an in-grid row label
+  ("Mackay Total …", "Total net sales …"), a column header ("… OTHER TOTAL"), or prose/footnote. The
+  near-miss, fed p10 "Total U.S. Treasury … 6,526,716", is a row of a one-column memo table.
+- Limit: a lexical scan for "total" plus a direct read of cbh, not a recompile. A printed-total
+  candidate the compiler rejected and that is captioned without the word "total" would not show.
+  `readings/printed_total/` stores only answers (4 files, `{"answer": "yes"}`), not line text.
+
+Also measured, closing two part-4 items:
+- C2 prose: `ground.ground_concept` is called in `src/iladub/etkl` only by `federate.py:50`, and
+  nothing in `src/iladub` calls `federate` (`grep -rn federate src/iladub`, no hit outside the
+  module). Prose is not grounded in the etkl compile.
+- C3: `tab:columnFamily` has one emitter, `datagrid.py:737` in `emit_data_grid`, whose only caller is
+  the data-grid fallback at `compile.py:1921`. graincorp-stem, the worked case, has 0 datagrid
+  regions in its baseline.
+
+Per the owner's Q1 answer, the fallback is (a). The spec is revised accordingly on this branch.

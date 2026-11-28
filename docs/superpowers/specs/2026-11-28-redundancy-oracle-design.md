@@ -2,6 +2,10 @@
 
 **Serves:** maintenance — the oracle a NEURAL reading proposer would answer to; no proposer is built.
 
+**Status:** revised 2026-11-28, after the § 9 presence check refuted the oracle as first drafted. The
+project is now the **coverage census, published as a negative result** (the owner's Q1 fallback (a)).
+§ 10 records what changed and why.
+
 **Doc impact:** none — evidence only; nothing on iladub.dev describes this until a release adopts it.
 
 Author: François Rosselet. Licence: spec CC-BY-4.0; any code it leads to Apache-2.0.
@@ -33,87 +37,74 @@ inferred from a missing channel (§ 8 open world, § 7).
 Arithmetic inside the grid (an `tab:AggregationRow`/`tab:AggregationColumn`) is invariant under a
 consistent permutation of columns: the totals move with the columns and still add up. Such a channel
 can catch a row shift or a cell attached to the wrong header. It cannot catch a column swap. Every
-channel in § 4 is therefore labelled with the error classes it can detect, and the harness (§ 5)
-measures that labelling instead of trusting it.
+channel in § 4 is therefore labelled with the error classes it can detect.
 
 ## 3. Goals, non-goals, anti-goals
 
-**Goals**
-- G1. An oracle that gives every role-bearing fact of a compiled reading one verdict:
-  `corroborated | contradicted | undisposed`, with the channel and page region that produced it.
-- G2. An error-planting harness that takes readings believed correct, plants well-formed errors in
-  them, and measures per error class: **caught** (contradicted), **missed** (corroborated or passed),
-  **abstained** (undisposed). It also measures **false refusals** on the unmutated readings.
-- G3. A coverage census: the fraction of role-bearing facts that any channel reaches, per document.
-  This is the number that says whether real documents check themselves enough.
+**Goal (revised)**
+- G3. **A coverage census**, published as an Evidence file under `docs/superpowers/`: for each of the
+  11 baseline documents, which § 4 channels today's compile carries, and the fraction of role-bearing
+  facts each one reaches. A role-bearing fact is matched on (row key, column label, value). This
+  number says whether real documents, *as iladub compiles them today*, check themselves enough. The
+  channel-level half is already measured (§ 4) and is negative for M1.
 
-**Non-goals**: no JEPA, no model training, no new view renderer, and no change to what `compile`
-emits (the oracle reads a compiled graph and adds verdicts beside it). Domain axioms (approach 2) and
-cross-reader agreement (approach 3) are not built; they are later layers. Nothing here enters CI's
-corpus path: the corpus is third-party and stays local, like `scripts/corpus_baseline.py`.
+**Deferred, not rejected** (they return when a role-binding channel exists; § 10):
+- G1. An oracle giving every role-bearing fact one verdict, `corroborated | contradicted | undisposed`.
+- G2. The error-planting harness of § 5.
+
+**Non-goals**: no JEPA, no model training, no new view renderer, and **no change to what `compile`
+emits** — the census reads compiled graphs only, so it carries no corpus-baseline regenerate. No
+synthetic contracts (owner's Q2: their truth is form field → value, so none of M1–M4 applies). Domain
+axioms (approach 2) and cross-reader agreement (approach 3) are not built. Nothing enters CI's corpus
+path: the corpus is third-party and stays local, like `scripts/corpus_baseline.py`.
 
 **Anti-goals**: these would make it a failure even if it works.
-- An oracle that marks a planted error as corroborated (a silent pass). A miss must stay visible.
-- Channels tuned per document until the 11-document numbers look good (overfitting; the memory
-  `no-overfitting-general-fixes`). A channel that fires on one document's quirk is a defect.
-- A tolerance or threshold inside a channel. Equality is exact (Decimal / string); a tuned constant
-  is a § 8 review failure.
-- An oracle whose check is itself a reading judgement. Corroboration must come from channels iladub
-  already asserts under its own epistemics, never from a heuristic written for the oracle.
+- A census that reports an absent channel as coverage, or a C0 hit as coverage of M1 (§ 2).
+- Counting tuned per document until the 11-document numbers look good (the memory
+  `no-overfitting-general-fixes`).
+- A tolerance or threshold anywhere. Equality is exact (Decimal / string).
+- A census whose count is itself a reading judgement. It counts only what the compile asserts.
 
-## 4. Channels — what each can catch
+## 4. Channels — what each can catch, and whether today's compile carries it
 
-Each channel is an **AXIOM derivation** (SPARQL `CONSTRUCT`, open world): it adds an
-`agrees`/`disagrees` link only when the second channel is **present**. Value comparison is
-PROCEDURAL exact arithmetic or string equality, justified in code as in `oracle.py`.
+Each channel would be an **AXIOM derivation** (SPARQL `CONSTRUCT`, open world): an
+`agrees`/`disagrees` link only when the second channel is **present**. What counts as a label is
+**what the compile already asserts**; if the binding is not in the graph, the channel is absent, and
+the oracle must not build it.
 
-| id | channel | source of the second statement | catches (hypothesis, to be measured) |
-|----|---------|--------------------------------|---------------------------------------|
-| C1 | printed total outside the grid | `tab:PrintedTotal` + `tab:aggregates` (R261), when it carries a label | column swap, header misattribution |
-| C2 | restatement | the same (role label, value) pair asserted elsewhere: another table, or prose grounded to the same concept IRI (principle 5) | column swap, row shift, misattribution |
-| C3 | header-declared kind | a unit or kind printed in the header vs the column's `tab:columnFamily` | swaps between columns of different kinds only |
-| C0 | in-grid arithmetic | `tab:AggregationRow`/`Column` | row shift, misattribution; **not** a consistent column swap (§ 2) |
+| id | channel | catches (hypothesis) | carried today? (measured 2026-11-28) |
+|----|---------|----------------------|--------------------------------------|
+| C1 | printed total outside the grid, with a label | column swap, header misattribution | **No.** 4 asserted `tab:PrintedTotal` in the whole corpus, all in cbh-stem, all bare numbers with no words (`374,904`, `737,289`, `660,363`, `178,708`; p0 L20/42/63/74). `totals.py` carries cellText and aggregates only. Other 10 documents: 0. |
+| C2a | restatement in prose, grounded to the same concept IRI | column swap, row shift, misattribution | **No.** `ground.ground_concept` is called in `src/iladub/etkl` only from `federate.py:50`, and nothing in `src/iladub` calls `federate`. |
+| C2b | restatement in another table, same (label, value) | as C2a | Not linked by the compile; would be a string match over asserted header text. Its use as the oracle's only role channel was option (b), rejected by the owner. |
+| C3 | header-declared kind vs `tab:columnFamily` | swaps between columns of different kinds only | **Partial.** One emitter, `datagrid.py:737` (`emit_data_grid`), whose only caller is the data-grid fallback at `compile.py:1921`. Datagrid regions per baseline: fed 5, caltrain 4, bfs 3, ons 2, who-covid 2, apple 1, the other five 0 — graincorp-stem, the worked case, among them. An upper bound: a column carries a family only when `col.family` is set. |
+| C0 | in-grid arithmetic | row shift, misattribution; **not** a consistent column swap (§ 2) | Yes, where aggregation rows/columns are asserted. Per-document counts are the census's remaining measurement. |
 
-What counts as "a label" in C1/C2 is **what the compile already asserts**. If the label binding is
-not in the graph, the channel is absent. The oracle must not build it.
+**The negative result, at channel level:** no channel that binds a role to a value (C1, C2a) is
+carried by today's compile on any corpus document. M1, the worked case, is undefended by
+construction: C0 is blind to it (§ 2), and C3 is absent from graincorp-stem.
 
-## 5. The error-planting harness
+## 5. The error-planting harness — NOT BUILT in this project
 
-**Populations**
-- P1: the 11 corpus documents (`tests/corpus-baseline/` names them), compiled locally. The readings
-  are taken as correct *where the baseline records them as asserted*. Any other part is excluded,
-  not assumed.
-- P2: the synthetic contract set (`scripts/synthetic_contracts/`, 39 truth records), where truth is
-  known exactly.
+Kept as the design that returns with G1/G2 (§ 10). Each error class produces a graph that still
+passes the existing membrane; a mutant that does not pass is reported and dropped, not counted as
+caught. A mutant is rewritten consistently across every layer, decision holons included.
 
-**Error classes**: each produces a graph that still passes the existing membrane. That is the
-point; an error the membrane already refuses is not what this oracle is for.
 - M1 column swap: two leaf columns of the same grid exchange header bindings.
 - M2 row shift: row-header bindings shift by one within a grid.
 - M3 header misattribution: a spanning header covers a different contiguous set of columns.
 - M4 unit swap: a header's unit binding moves to another column.
 
-The harness checks that each mutant passes the existing membrane. A mutant that does not pass is
-reported and dropped, not counted as caught.
+Population when built: the 11 corpus documents, taken as correct only where the baseline records them
+as asserted. False refusals are scored only on truth-confirmed tables (apple, fed).
 
-**Output**: a table per population × error class × channel of caught / missed / abstained, plus
-false refusals on unmutated readings and the G3 coverage census. It is written as an Evidence file
-under `docs/superpowers/`.
+## 6. What the census outcome means
 
-**§ 8 classification**: the harness MAKES graphs, the same class as `scripts/synthetic_contracts/`
-(justified PROCEDURAL, generation only, never called from a reader). The channels are AXIOM. The
-comparisons are PROCEDURAL exact arithmetic. There is no NEURAL step in this project.
-
-## 6. How it could fail, and what each outcome means
-
-- **Coverage is low** (most role-bearing facts are undisposed): real documents do not check
-  themselves enough for this oracle alone. That is a result, and it is published as one. Approaches 2
-  and 3 come back to the table, and the owner decides what counts as "low" after seeing the census.
-  No threshold is set in advance.
-- **M1 caught only by C1/C2, and those are rare**: the swap case is undefended. That is the most
-  likely outcome for the GrainCorp-type stem tables, and it is a proposition (§ 9).
-- **Any false refusal on unmutated readings**: either the channel is wrong or the baseline reading is
-  wrong. Each one is opened by hand and recorded; none is silenced.
+- **The channel-level outcome has already happened:** role-binding coverage is zero, so this oracle
+  alone cannot dispose of M1 on today's compile. That is the published result, not a failure to hide.
+- The per-document C0/C3 fractions say how much of M2–M4 *could* be disposed today. The owner decides
+  what counts as "low" after seeing them; no threshold is set in advance.
+- The census does not reopen (b). A harness over C0 and C2b would measure the gap without closing it.
 
 ## 7. Approaches considered
 
@@ -124,29 +115,41 @@ comparisons are PROCEDURAL exact arithmetic. There is no NEURAL step in this pro
 3. **Agreement across independent readers**: cheap, but readers can share a mistake. A filter, not a
    disposer. Deferred.
 
-The owner picked 1 plus the harness (2026-11-28, in conversation; recorded only here).
+The owner picked 1 plus the harness (2026-11-28, in conversation; recorded only here). The § 9 check
+then reduced it to the census (§ 10).
 
-## 8. Left to the builder
+## 8. § 8 classification
 
-- Where the verdict vocabulary lives (`tab:` vs `etkl:`), subject to § Source ownership.
-- Whether mutants are built as graph rewrites (SPARQL `DELETE/INSERT`) or in Python. The harness is
-  generation, so either is allowed; SPARQL is preferred.
-- The serialization of the results table.
+The census is AXIOM counting (SPARQL `SELECT` over compiled graphs) plus PROCEDURAL raw extraction
+(compiling the documents, which already exists). There is no NEURAL step and no new decision code.
 
-## 9. Unverified or assumed: measure before building on it
+## 9. Unverified or assumed
 
-- **Whether the compiled graph binds a role label to a `tab:PrintedTotal`** (C1) and **whether prose
-  is grounded to the same concept IRIs as table cells** (C2). If neither holds today, C1/C2 are
-  absent and the oracle reduces to C0 + C3, which cannot catch M1. This is the first measurement.
-- That the baseline's asserted readings are correct enough to serve as P1's "known good".
-- That the synthetic contract fills repeat any value across blanks (a C2 channel in P2).
-- That M1–M4 mutants pass the existing membrane.
-- Overlap with the HDC router's falsifier (PR #388, draft). Both dispose of proposals. Check before
-  building a second disposer.
+- **Closed by measurement (2026-11-28):** whether the compiled graph binds a label to a
+  `tab:PrintedTotal` (no), and whether prose is grounded in the etkl compile (no). See § 4.
+- The C1 scan was lexical ("total") plus a direct read of cbh, not a recompile. A rejected
+  printed-total candidate captioned without the word "total" would not show.
+  `readings/printed_total/` stores answers only, not line text.
+- The C3 upper bound counts datagrid regions, not columns with `tab:columnFamily` set.
+- That the baseline's asserted readings are correct enough to define the census denominator.
+- Overlap with the HDC router's falsifier (PR #388, draft). Both dispose of proposals.
 - Scheduling against the owner's order (loop B → scan triage → router A2) is the owner's call.
 
-## 10. Next action — PROPOSED
+## 10. Revision record, and the next action
 
-Run the C1/C2 presence check from § 9 on one compiled corpus document (GrainCorp stem first, the
-worked case). It refutes the design in minutes if no label binding exists. If it holds, write the
-plan.
+**What changed (2026-11-28).** The draft's § 10 asked for the C1/C2 presence check before any plan.
+It ran and refuted the oracle as drafted (§ 4). The owner had answered in advance (handoff
+`docs/superpowers/2026-11-28-redundancy-oracle-handoff.md`, Q1): if printed-total captions name a
+role, (c) — carry printed-total labels in the compile, a closed NEURAL question disposed by exact
+column-sum arithmetic; if none does, (a) — publish the census as a negative result; never (b). None
+does, so this spec is (a). Synthetic contracts are dropped (Q2).
+
+**What reopens G1/G2.** A compile that carries a role-binding channel: a labelled printed total, or
+prose grounded to the cell concept IRIs. Either is its own loop with its own spec, and it changes
+`src/`, so it carries a corpus-baseline regenerate.
+
+**Next action — ASSERTED (mechanical).** Write the census Evidence file: the § 4 table as measured,
+plus per-document counts of role-bearing facts and of those reached by C0 and by C3. The counts come
+from one serial local compile of the 11 documents (the memory `corpus-runs-are-serial`), read by a
+SPARQL `SELECT` script in `scripts/`. The numbers are not predicted, but no number they could take
+reopens M1, so the census cannot refute this plan.
