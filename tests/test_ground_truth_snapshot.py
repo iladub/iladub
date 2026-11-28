@@ -49,3 +49,29 @@ def test_refused_texts_come_from_non_asserted_regions_on_listed_pages(tmp_path):
         SimpleNamespace(regions=[reg("escalated", "other page")])))
     assert snap.refused_texts(rep, [0]) == [label]
     assert snap.truth_block("doc", rep, tmp_path)["table-1"]["REFUSED"] >= 1
+
+
+def _truth_dir(tmp_path, tables, pages):
+    d = tmp_path / "tests/ground-truth/doc"
+    d.mkdir(parents=True)
+    src = ROOT / "tests/ground-truth/fed-h41-2025-01-02"
+    for t in tables:
+        shutil.copy(src / "table-1.csv", d / f"{t}.csv")
+    (d / "provenance.json").write_text('{"pages": %s}' % pages)
+
+
+def test_truth_pages_one_table(tmp_path):
+    _truth_dir(tmp_path, ["table-1"], "[2]")
+    assert snap.truth_pages("doc", tmp_path) == {"table-1": [2]}
+
+
+def test_truth_pages_two_tables_share_the_pages(tmp_path):
+    _truth_dir(tmp_path, ["table-1", "table-2"], "[0, 3]")
+    out = snap.truth_pages("doc", tmp_path)
+    assert out == {"table-1": [0, 3], "table-2": [0, 3]}
+    rep = SimpleNamespace(graph=Graph(), pages=tuple(SimpleNamespace(regions=[]) for _ in range(4)))
+    assert set(out) == set(snap.truth_block("doc", rep, tmp_path))
+
+
+def test_truth_pages_no_directory_yields_none(tmp_path):
+    assert snap.truth_pages("no-such-document", tmp_path) is None

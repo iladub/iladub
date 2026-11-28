@@ -88,14 +88,29 @@ def truth_block(stem: str, rep, root: pathlib.Path):
     return out
 
 
+def truth_pages(stem: str, root: pathlib.Path):
+    """`{table: [page, ...]}` for every `tests/ground-truth/<stem>/<table>.csv`, the pages exactly as
+    `iladub.truth.load_truth` returns them; None when there is no such directory. PROCEDURAL: it
+    serialises a Python result and decides nothing (spec 2026-10-29 § 5.1). Table keys equal
+    `truth_block`'s by construction (same glob, same `load_truth`)."""
+    from iladub.truth import load_truth
+
+    d = pathlib.Path(root) / "tests" / "ground-truth" / stem
+    if not d.is_dir():
+        return None
+    return {p.stem: load_truth(d, p.stem)[1] for p in sorted(d.glob("*.csv"))}
+
+
 def snapshot(pdf_path: str) -> dict:
     from iladub.etkl.document import compile_document
 
     rep = compile_document(pdf_path)
     snap = _snapshot_of(rep, pdf_path)
-    truth = truth_block(pathlib.Path(pdf_path).stem, rep, pathlib.Path(__file__).resolve().parent.parent)
+    root = pathlib.Path(__file__).resolve().parent.parent
+    truth = truth_block(pathlib.Path(pdf_path).stem, rep, root)
     if truth is not None:
         snap["truth"] = truth
+        snap["truth_pages"] = truth_pages(pathlib.Path(pdf_path).stem, root)
     return snap
 
 
