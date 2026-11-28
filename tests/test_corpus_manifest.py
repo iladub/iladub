@@ -356,3 +356,18 @@ def _live_elsewhere(d):
 ])
 def test_superseded_arm_disposal(tmp_path, mutate, expected):
     assert _d2_refusals(_apple_variant(tmp_path, mutate)) == expected
+
+
+def test_apple_superseded_disposal_is_admitted_on_the_real_manifest():
+    """Loop B Task 7 (tab:05, O3): apple's 2026-11-28 adjudication disposes of MATRIX_AMBIGUOUS
+    and REGION_TILING_FAILED, both superseded-only on page 2, judged against the committed blob
+    whose truth table-1 covers page 2 perfectly. Over the REAL manifest plus both lifts, no
+    cor:DisposalShape constraint refuses that adjudication."""
+    g = Graph().parse(MANIFEST, format="turtle")
+    g += lift_firings(g, BASELINE)
+    g += lift_snapshots(g)
+    apple = URIRef("urn:iladub:corpus:apple-fy2026q3-statements")
+    (adj,) = [a for a in g.objects(apple, COR.adjudication)
+              if set(map(str, g.objects(a, COR.disposes)))
+              == {"MATRIX_AMBIGUOUS", "REGION_TILING_FAILED"}]
+    assert _d2_refusals(g, focus=adj) == set()

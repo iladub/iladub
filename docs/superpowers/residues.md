@@ -236,7 +236,7 @@ and R88 propagated wrong. The index tells you *whether* to read; the detail file
 | R59 | open | Real-document agreement is necessary but NOT sufficient evidence for an engine swap |
 | R60 | open | rudof's n-triples parse is now the membrane's dominant cost |
 | R61 | closed | Emitter-typing is now an unenforced invariant — 0 UNTYPED since 2026-08-18; the live ones were emitter/ontology DISAGREEMENT **CLOSED 2026-09-08** (loop `the-axiom-binds-the-emitter`) — all 60 DISAGREE ruled (2 EMITTER, 5 AXIOM), **60 → 0** and live **32 → 0**, and the probe is WIRED as a CI gate on a synthetic graph. The row's own invited ruling for `atColumn` (`GridColumn ⊑ LeafColumn`) would have been a defect; and its *“nothing pins that carve-out”* has an answer — it cannot be pinned because the entry shape DOMINATES it. Gate reach is 5 of 7 rulings → [[R184]] |
-| R62 | open | Apple page 0 is unlocked by one band, not compiled |
+| R62 | closed | **Its subject no longer exists**: apple page 0 asserts at score 1.0 with no escalation reason; today's 1 `MATRIX_AMBIGUOUS` + 4 `REGION_TILING_FAILED` sit on page 2, superseded, and are disposed by publisher truth (tab:05 met). Closed 2026-11-28. |
 | R63 | open | `unit-marker-column.rq`'s OWN-COLUMN purity check treats only `tab:Blank` as a wildcard, not `tab:ParenthesizedNumber` |
 | R64 | open | Abstention (`tab:ParenthesizedNumber`/`tab:datatypeAbstains`) weakens the header-boundary scan |
 | R65 | open | `celltype._CURRENCY`'s `[\d,]+` admits a comma-only numeric body |
