@@ -131,6 +131,20 @@ cor:OutcomeCountShape a sh:NodeShape ;
 # a constant, not prose.
 # Validated over manifest U lift_firings(...) U lift_snapshots(...): the manifest alone carries
 # neither firings nor the snapshot facts (cor:snapshotOf, cor:durable, the snapshot's firings).
+# ADDENDUM 2026-11-28 -- (4) gained a superseded arm (spec 2026-10-29-a-superseded-firing-disposed-
+# by-truth § 5.3 + that loop's plan, Reconciliations 1-2; loop B, tab:05). The sentence above that
+# all-superseded ink is "refused by (4)" now holds only for a snapshot that carries NO lifted
+# cor:TruthTable. A reason with no live firing but a superseded one, in a snapshot that carries
+# truth, is admitted iff every cor:onPage of that firing is covered by at least one truth table of
+# the SAME snapshot and EVERY table covering it is perfect: a ("CORRECT", n > 0) pair and no other
+# recorded outcome above 0, read generically over whatever outcome keys the table carries, so a
+# future key blocks rather than slips through. A superseded firing is disposed only by truth
+# proving the adopted reading, never by counting it absent (spec § 2). The arm DERIVES NOTHING
+# (CLAUDE.md § 8): it is a closed-world membrane on what may count as disposed, and every closed
+# guard is holon-scoped through `$this cor:judgedAgainst ?snap`. Three messages: (4) keeps its text
+# and refuses a reason with no live ink that has no superseded ink either, or whose snapshot holds
+# no truth; (4u) refuses a firing page no table covers; (4i) refuses one covered by an imperfect
+# table. The reason join stays ?reason = ?value; page joins use value equality the same way.
 cor:DisposalShape a sh:NodeShape ;
     sh:targetSubjectsOf cor:disposes ;
     sh:property [ sh:path cor:judgedAgainst ; sh:minCount 1 ; sh:maxCount 1 ;
@@ -159,4 +173,60 @@ cor:DisposalShape a sh:NodeShape ;
                 ?snap cor:firing ?f .
                 ?f cor:reason ?reason ;
                    cor:live ?n .
-                FILTER(?reason = ?value && ?n > 0) } }""" ] .
+                FILTER(?reason = ?value && ?n > 0) }
+            FILTER (NOT EXISTS {
+                        ?snap cor:firing ?s .
+                        ?s cor:reason ?sr ;
+                           cor:superseded ?sn .
+                        FILTER(?sr = ?value && ?sn > 0) }
+                    || NOT EXISTS { ?snap cor:truth ?t } ) }""" ] ;
+    sh:sparql [
+        sh:message "cor:disposes names a reason whose ink in the snapshot is superseded only, on a page no truth table of that snapshot covers" ;
+        sh:prefixes cor:prefixes ;
+        sh:select """SELECT DISTINCT $this ?value WHERE {
+            $this cor:disposes ?value ;
+                  cor:judgedAgainst ?snap .
+            ?snap cor:firing ?s .
+            ?s cor:reason ?sr ;
+               cor:superseded ?sn .
+            FILTER(?sr = ?value && ?sn > 0)
+            FILTER NOT EXISTS {
+                ?snap cor:firing ?f .
+                ?f cor:reason ?reason ;
+                   cor:live ?n .
+                FILTER(?reason = ?value && ?n > 0) }
+            FILTER EXISTS { ?snap cor:truth ?any }
+            ?s cor:onPage ?p .
+            FILTER NOT EXISTS {
+                ?snap cor:truth ?t .
+                ?t cor:coversPage ?q .
+                FILTER(?q = ?p) } }""" ] ;
+    sh:sparql [
+        sh:message "cor:disposes names a reason whose ink in the snapshot is superseded only, on a page covered by a truth table that is not perfect (CORRECT is 0, or another outcome is above 0)" ;
+        sh:prefixes cor:prefixes ;
+        sh:select """SELECT DISTINCT $this ?value WHERE {
+            $this cor:disposes ?value ;
+                  cor:judgedAgainst ?snap .
+            ?snap cor:firing ?s .
+            ?s cor:reason ?sr ;
+               cor:superseded ?sn .
+            FILTER(?sr = ?value && ?sn > 0)
+            FILTER NOT EXISTS {
+                ?snap cor:firing ?f .
+                ?f cor:reason ?reason ;
+                   cor:live ?n .
+                FILTER(?reason = ?value && ?n > 0) }
+            ?s cor:onPage ?p .
+            ?snap cor:truth ?t .
+            ?t cor:coversPage ?q .
+            FILTER(?q = ?p)
+            FILTER (NOT EXISTS {
+                        ?t cor:outcomeCount ?ok .
+                        ?ok cor:outcome ?ko ;
+                            cor:count ?kn .
+                        FILTER(?ko = "CORRECT" && ?kn > 0) }
+                    || EXISTS {
+                        ?t cor:outcomeCount ?bad .
+                        ?bad cor:outcome ?bo ;
+                             cor:count ?bn .
+                        FILTER(?bo != "CORRECT" && ?bn > 0) } ) }""" ] .

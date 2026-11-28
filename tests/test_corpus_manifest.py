@@ -6,12 +6,14 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from pyshacl import validate
 from rdflib import RDF, Graph, Namespace, URIRef
 from rdflib.namespace import SH
 
 from tests.corpus_firings import lift_firings, lift_snapshots
-from tests.test_corpus_firings import _commit, _git, _publish, _repo
+from tests.test_corpus_firings import _commit, _commit_json, _git, _publish, _repo
 
 REPO = Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "tests" / "corpus-manifest.ttl"
@@ -236,12 +238,12 @@ def test_refuses_disposal_judged_against_another_documents_reading():
     assert _d2_refusals(_with_disposal(BFS, '"KIND_NOT_SUPPORTED"', snapshot_of=ONS)) == {M2}
 
 
-def _synthetic(blob):
+def _synthetic(blob, reason="R_X"):
     return Graph().parse(data=PREFIXES + f"""
         <urn:d:a> a cor:Document ; cor:file "fam/a.pdf" ; cor:url "https://example.org/a" ;
             cor:series "s" ; cor:family "health" ; cor:expectedVerdict cor:Unadjudicated ;
             cor:adjudication [ cor:by "t" ; cor:on "2026-10-19"^^xsd:date ; cor:rationale "t" ;
-                cor:disposes "R_X" ;
+                cor:disposes "{reason}" ;
                 cor:judgedAgainst [ a cor:Snapshot ;
                     cor:recordedIn "tests/corpus-baseline/a.json" ; cor:blob "{blob}" ] ] .""",
         format="turtle")
@@ -294,3 +296,63 @@ def test_a_reading_less_disposal_is_refused_only_for_its_missing_reading(tmp_pat
     bare = next(a for a in m.objects(URIRef("urn:d:a"), COR.adjudication)
                 if m.value(a, COR.judgedAgainst) is None)
     assert _d2_refusals(_lifted(m, repo), focus=bare) == {M1}
+
+
+# Loop B (tab:05, spec 2026-10-29 § 5.3 + the plan's Reconciliations 1-2): constraint (4) gains a
+# superseded arm. A reason whose ink in the snapshot is superseded only is disposable when the
+# snapshot's lifted truth proves the adopted reading on every page that ink sits on: every truth
+# table covering such a page is perfect (CORRECT > 0, every other recorded outcome 0), and at least
+# one covers it. With no lifted truth at all, the refusal stays M4 (Reconciliation 1).
+M4U = ("cor:disposes names a reason whose ink in the snapshot is superseded only, on a page no "
+       "truth table of that snapshot covers")
+M4I = ("cor:disposes names a reason whose ink in the snapshot is superseded only, on a page "
+       "covered by a truth table that is not perfect (CORRECT is 0, or another outcome is above 0)")
+APPLE = BASELINE / "apple-fy2026q3-statements.json"
+
+
+def _apple_variant(tmp_path, mutate):
+    """The COMMITTED apple baseline (it carries truth + truth_pages: MATRIX_AMBIGUOUS is
+    superseded-only, on page 2, which table-1 covers with CORRECT 57 and every other outcome 0),
+    re-homed to the synthetic document, mutated, committed, published, and lifted under a
+    disposal of MATRIX_AMBIGUOUS judged against that blob."""
+    data = json.loads(APPLE.read_text())
+    data["pdf"] = "corpus/fam/a.pdf"
+    mutate(data)
+    repo = _repo(tmp_path)
+    blob = _commit_json(repo, data, "apple variant")
+    _publish(repo)
+    return _lifted(_synthetic(blob, reason="MATRIX_AMBIGUOUS"), repo)
+
+
+def _drop(*keys):
+    return lambda d: [d.pop(k) for k in keys]
+
+
+def _set_outcome(outcome, n):
+    return lambda d: d["truth"]["table-1"].__setitem__(outcome, n)
+
+
+def _second_table(d):
+    d["truth"]["table-2"] = {**d["truth"]["table-1"], "LOST": 1}
+    d["truth_pages"]["table-2"] = [2]
+
+
+def _live_elsewhere(d):
+    (ma,) = [r for p in d["pages"] for r in p["regions"] if r.get("reason") == "MATRIX_AMBIGUOUS"]
+    d["pages"][0]["regions"].append({**ma, "verdict": "escalated"})
+
+
+@pytest.mark.parametrize("mutate, expected", [
+    pytest.param(lambda d: None, set(), id="O3-control-real-blob"),
+    pytest.param(_drop("truth", "truth_pages"), {M4}, id="O1-no-truth"),
+    pytest.param(_drop("truth_pages"), {M4}, id="RF2-old-blob"),
+    pytest.param(lambda d: d["truth_pages"].__setitem__("table-1", [0]), {M4U}, id="O1-uncovered"),
+    pytest.param(_set_outcome("WRONG_VALUE", 1), {M4I}, id="O1-non-CORRECT"),
+    pytest.param(_set_outcome("UNCLAIMED", 1), {M4I}, id="O1-UNCLAIMED"),
+    pytest.param(_set_outcome("CORRECT", 0), {M4I}, id="O1-CORRECT-0"),
+    pytest.param(_set_outcome("MARKED_LABEL", 1), {M4I}, id="RF4-marked-label"),
+    pytest.param(_second_table, {M4I}, id="RF1-two-tables"),
+    pytest.param(_live_elsewhere, set(), id="RF5-live-elsewhere"),
+])
+def test_superseded_arm_disposal(tmp_path, mutate, expected):
+    assert _d2_refusals(_apple_variant(tmp_path, mutate)) == expected
