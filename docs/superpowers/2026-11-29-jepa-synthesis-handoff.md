@@ -40,6 +40,25 @@ so it is handed off. Part 5 is graded per action.
   - The HDC spec's §4.5 disposal (noise gate + split conformal) is the only per-sample rejector the
     repo has designed for an embedding-like proposer. The paper has none (notes § 7).
 
+- **5d. Owner's follow-up (2026-11-29): the same document in many representations** (PDF, HTML,
+  rich text, Markdown, XML, and the outputs of several parsers, good and bad, e.g. tables with merged
+  rows or columns). Answered in conversation at 101K working tokens, so this is a proposition to
+  re-derive, not a conclusion. The split I proposed:
+  - **(A) Representations the author issued** (e.g. SEC HTML/XBRL beside the PDF, the Fed's HTML
+    beside its PDF): independent renderings by the world, so good views. XBRL tags also bind
+    roles, which is the channel the census found missing.
+  - **(B) Parser outputs of one PDF**: functions of one observation. Each parser's quirks are its
+    own, but the PDF's ambiguity is shared, so they are good views only where parser errors are
+    independent. Errors shared by every parser pass unseen (the same class as fed's equal-value
+    blind spot).
+  - On the rebuttal: every representation of one document is the same state, which is the vacuous
+    case. But cell values appear in all of them and are exactly the anchors the rebuttal says fix
+    the permutation/sign gauge; roles are what is left to align.
+  - **Cheap test, before any model:** run 2–3 parsers on apple and fed and score each with
+    `truth.score_table`-style matching. Do their role errors co-occur? If not, their disagreement
+    is an oracle on its own. Adding parsers adds dependencies, so it is a spike for the owner to
+    approve.
+
 ## 1. Goal
 The owner's three asks, verbatim in substance: (1) read the paper in detail, all of it; (2) consider
 document understanding as vision plus experience, the eyes moving over the page as a sequence of
