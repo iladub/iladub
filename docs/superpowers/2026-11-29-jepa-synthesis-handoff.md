@@ -1,0 +1,74 @@
+**Serves:** maintenance — the JEPA deep read (owner's three asks, 2026-11-29); the synthesis needs a fresh session.
+
+# Handoff: the JEPA deep read is done; the synthesis is not (2026-11-29)
+
+Written at 70,798 working tokens, 1.4× the 50K originating floor. The three measurements the owner
+asked for are done and saved. The fourth step, joining them into a design view, is originating work,
+so it is handed off. Part 5 is graded per action.
+
+## 5. Next action — PROPOSED (written first)
+
+- **5a. In a fresh session, write the synthesis the owner asked for (asks 2 and 3 below), as a
+  brainstorm, not a spec.** Read the three notes in § 2 in order. Answer the owner's thesis and their
+  codebase question on that evidence. **Grade: proposition.** The route is the synthesis's output.
+- **5b. The question the synthesis must face first:** by the paper's own definitions, successive
+  glimpses of ONE page are *bad views*. They are crops of one observation and share its nuisance.
+  The abstract names "parts of a single document" as bad views, and an action-conditioned predictor
+  (a saccade-conditioned one) is explicitly outside the theory (notes § 4). So the owner's
+  reading-as-video thesis has no support from *this* paper's theorems. It may still have support
+  from V-JEPA 2-AC-style world-model work, which the paper does not cite. **Grade: assertion about
+  what the paper says (quoted in the notes); proposition about what it implies for iladub.** Check
+  the quotes in `01-paper-notes.md` § 4 before relying on them.
+- **5c. Candidate codebase anchors, not yet ranked or argued** (leads for the synthesis, from the
+  notes):
+  - The pipeline already reads coarse to fine (page → bands → boxes → columns → cells), with a fixed
+    raster scan as its only "attention" (`02` § 1, § 3).
+  - Six image-taking NEURAL glance workers answer in addresses, never in values: `ReadBoxhead`,
+    `ReadCaption`, `CountHeaderLines`, `AskPrintedTotal`, `AskTotalRole`, `ReadEmptyCells` (`03` § 1).
+    These are the nearest thing to fixations in the code today.
+  - `unshownink.py` already treats the text layer and the reader's view as two independent
+    readings, with their disagreement as the signal.
+  - The two-renderings pairs available today:
+    - glyph vs ink-run reading of the same cells (stem: 441 shared, 59/51 unique);
+    - band vs data-grid reading;
+    - printed total vs arithmetic;
+    - the synthetic-contracts renderer: 3 flavours × 12 fills, same facts. It is a good-view
+      generator by construction, but it falls in the rebuttal's identity-kernel regime unless
+      anchors are added.
+  - No worker's oracle catches a well-formed-but-wrong role (`03` § 1). Truth catches it only where
+    the paths agree (`2026-11-29-truth-as-role-oracle.md`).
+  - The HDC spec's §4.5 disposal (noise gate + split conformal) is the only per-sample rejector the
+    repo has designed for an embedding-like proposer. The paper has none (notes § 7).
+
+## 1. Goal
+The owner's three asks, verbatim in substance: (1) read the paper in detail, all of it; (2) consider
+document understanding as vision plus experience, the eyes moving over the page as a sequence of
+images, a kind of video, which is JEPA's native material; (3) review the whole codebase for elements
+that fit the paper's approach.
+
+## 2. Primaries
+All under `internal/briefs/2026-11-29-jepa-deep-read/` in the main checkout (untracked, local only):
+- `01-paper-notes.md`: the full read of arXiv 2610.39302v1 (all 2,549 lines, A.1–C) and the
+  rebuttal 2611.16182v1 (all 755 lines), with section, equation and table numbers and quotes. Some
+  display formulas were mangled by text extraction (Thm 2, ρ, τ_m, the WIT uncertainty section) and
+  rebuilt from the proofs; check them against the PDFs alongside the notes before quoting them.
+- `02-reading-pipeline.md`: how a page is read today, stage by stage, with file:line references.
+- `03-workers-oracles-generators.md`: the NEURAL workers and their oracles, the generators, the HDC
+  design, the corpus and truth assets, and the absence of prior JEPA records.
+- The PDFs and their text extractions sit alongside them.
+- Also: `2026-11-28-jepa-priority-handoff.md` and `2026-11-29-truth-as-role-oracle.md` (this branch).
+
+## 3. Decided, and where it is recorded
+- The owner chose to run the JEPA brainstorm ahead of scan triage and router A2 (2026-11-29, in
+  conversation, via a question; recorded only here).
+- Nothing about a route is decided.
+
+## 4. Unverified or assumed
+- All of `02` and `03` are subagent reports, transcribed into notes. Their file:line references were
+  not re-measured in this session.
+- `01` is a subagent's reading. Its "bad views" conclusion about glimpses is quoted, but the
+  inference to iladub is the subagent's and mine.
+- What the owner's earlier JEPA attempts were: asked on 2026-11-29 and not yet answered. Nothing in
+  the repo records them.
+- Whether V-JEPA 2-AC (action-conditioned world models) supports the gaze framing. It was not read;
+  the paper does not cite it.
