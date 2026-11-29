@@ -58,6 +58,22 @@ so it is handed off. Part 5 is graded per action.
     `truth.score_table`-style matching. Do their role errors co-occur? If not, their disagreement
     is an oracle on its own. Adding parsers adds dependencies, so it is a spike for the owner to
     approve.
+  - **Spike RUN (owner-approved, 2026-11-29):** `internal/briefs/2026-11-29-jepa-deep-read/04-parser-spike.md`
+    (scripts and raw output in `04-parser-spike-files/`). The arms were 8 parser configurations plus
+    an LLM reshape from Markdown, on apple and fed truth pages (185 cells). **Measured:**
+    - No column or row role errors in any arm. The scorer was shown to catch planted swaps, but its
+      value-anchored column vote is **blind to a whole-column swap (M1) by construction**, so the
+      spike did not test M1.
+    - Every error was value or segmentation damage (minus signs, `$` glued on, wrapped labels).
+      Those errors co-occur across tools because of features of the cell (lift > 1), so parser
+      errors are NOT independent.
+    - There was no common-mode wrong placement.
+    - pymupdf4llm (AGPL) scored 128/128 on fed, where iladub scores CORRECT 0 under its own
+      header-wording scorer. The two scores are not comparable.
+    - The LLM reshape was exact when the Markdown was right, and copied upstream losses faithfully
+      (marker on fed 93/128).
+    **The open question survives:** role-error independence needs harder tables than these two
+    pages, and a header-path check that is not anchored by values.
 
 ## 1. Goal
 The owner's three asks, verbatim in substance: (1) read the paper in detail, all of it; (2) consider
