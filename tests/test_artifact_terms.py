@@ -185,6 +185,9 @@ def test_the_population_is_every_tracked_ttl_outside_the_fixture_directory():
     # `tests/reference-match-literal-leak.ttl` (CLAUDE.md § Serialization). Measured as a SET after
     # `git add`: added = exactly those two, removed = none. Not carved out: they name declared
     # `etkl:`/`iladub:` terms only (`etkl:referenceMatch`, `iladub:refusedBecause`).
+    # RE-MEASURED 2026-11-30 (final-review fix wave, I2): the example's referenceMatch subject is
+    # now a `tab:SectionCaption` (with `tab:captionText`), the node the code writes it on. Both
+    # are declared in `tab.ttl`; the file population does not move.
     assert len(artifact_files()) == len(tracked) - len(carved) == 256
 
 

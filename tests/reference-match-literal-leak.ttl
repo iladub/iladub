@@ -1,11 +1,13 @@
 @prefix etkl:   <https://w3id.org/iladub/etkl#> .
 @prefix iladub: <https://w3id.org/iladub#> .
+@prefix tab:    <https://w3id.org/iladub/tab#> .
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix ex:     <https://example.org/demo#> .
 
 #  NON-CONFORMANT: etkl:referenceMatch whose object is a literal. Exactly one thing
-#  differs from examples/reference-match-conformant.ttl: the row IRI became a string.
+#  differs from the referenceMatch half of examples/reference-match-conformant.ttl: the row IRI
+#  became a string.
 
-ex:caption-geraldton a iladub:CandidateConcept ;
-    rdfs:label "GERALDTON" ;
+ex:caption-geraldton a tab:SectionCaption ;
+    tab:captionText "GERALDTON" ;
     etkl:referenceMatch "AUGET" .

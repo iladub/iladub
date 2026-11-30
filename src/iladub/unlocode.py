@@ -14,6 +14,14 @@ from pathlib import Path
 from typing import Sequence
 
 REFERENCE_PATH = Path("reference/unlocode/code-list.csv")
+#: The one snapshot O2 may read (spec § 13; global-constraints "Reference posture"). The fetch
+#: script verifies the bytes it downloads against this; `SeaportReference.load` re-verifies the
+#: bytes it reads, so a file edited or replaced after the fetch is refused, never silently read.
+PINNED_SHA256 = "1dc3bf5baf762ae644ec4247fefcb58f92cb1720fa84170417d71598b77843f0"
+
+
+class ReferenceIntegrityError(ValueError):
+    """The reference file's sha256 is not the one the caller pinned."""
 
 
 def row_iri(country: str, location: str) -> str:
@@ -27,11 +35,21 @@ class SeaportReference:
         self._index = index
 
     @classmethod
-    def load(cls, path: Path | str) -> "SeaportReference":
+    def load(cls, path: Path | str, *, expected_sha256: str = PINNED_SHA256) -> "SeaportReference":
+        """Read the code list at `path`, refusing it unless its sha256 is `expected_sha256`.
+
+        The default is the production pin, so every production caller is checked without saying
+        so. A test that writes a synthetic CSV passes that file's own digest: the check still
+        runs, against a pin the test states, and there is no value that switches it off."""
         path = Path(path)
         if not path.is_file():
             raise FileNotFoundError(path)
         raw = path.read_bytes()
+        got = hashlib.sha256(raw).hexdigest()
+        if got != expected_sha256:
+            raise ReferenceIntegrityError(
+                f"{path}: sha256 {got} is not the pinned {expected_sha256}; refetch with "
+                f"scripts/fetch_unlocode.py, or pin a new snapshot in a reviewed commit")
         idx: dict[str, set[tuple[str, str]]] = defaultdict(set)
         for row in csv.DictReader(raw.decode("utf-8").splitlines()):
             if not row["Function"].startswith("1") or not row["Location"]:
@@ -39,7 +57,7 @@ class SeaportReference:
             key = (row["Country"], row["Location"])
             for name in (row["Name"], row["NameWoDiacritics"]):
                 idx[name.casefold()].add(key)
-        return cls(hashlib.sha256(raw).hexdigest(), {k: frozenset(v) for k, v in idx.items()})
+        return cls(got, {k: frozenset(v) for k, v in idx.items()})
 
     def port_rows(self, label: str) -> frozenset[tuple[str, str]]:
         return self._index.get(label.casefold(), frozenset())

@@ -257,6 +257,7 @@ def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, ra
     decides nothing and carries no constant. The option space is not invented: it is the
     closed `KINDS` table, the chosen kind plus every kind not chosen (§ 5.4)."""
     cand, _ = _emit_candidate(g, key_label, markers, _GIST_CATEGORY, _KIND_PROPOSER, confidence)
+    _derive_from_captions(g, cand, members)
     from .etkl.membrane import suggester_agent
     rule = suggester_agent(_REFERENCE_RULE)
     g.add((rule, RDF.type, ILADUB.Suggester))
@@ -288,11 +289,26 @@ def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, ra
     return tuple(gns)
 
 
-def _refuse_implicit(g, name, markers, confidence, reasons):
+def _derive_from_captions(g, cand, members):
+    """Provenance to the page (CLAUDE.md principle 6) for the GROUP candidate: one
+    `prov:wasDerivedFrom` per member caption node. `_emit_candidate`'s `fromRegion` is the fixed
+    `urn:iladub:region:split-key-naming`, which names no caption, table or page; without this
+    link "why is this group still proposed" is answerable only by matching `surfaceText`.
+
+    Safe against the implicit-entity flag (measured, final-fix report I3): the flag selects
+    suggester `no-admissible-field-rule`, this candidate's suggester is `implicit-kind-proposer`,
+    and the flag runs over pass 1's triples ∪ the compiled graph, never over the cascade's output.
+    PROCEDURAL — it records where the group was read from; it decides nothing."""
+    for cap_iri, _label, _table in members:
+        g.add((cand, PROV.wasDerivedFrom, URIRef(cap_iri)))
+
+
+def _refuse_implicit(g, name, markers, confidence, reasons, members):
     """A refusal mints NO decision holon (spec § 10 item 6): the group stays one quarantined
-    CandidateConcept, carrying one `iladub:refusedBecause` per refuser. PROCEDURAL — it records
-    refusals already decided."""
+    CandidateConcept, carrying one `iladub:refusedBecause` per refuser and derived from every
+    member caption (`_derive_from_captions`). PROCEDURAL — it records refusals already decided."""
     cc, _ = _emit_candidate(g, name, markers, _GIST_CATEGORY, _KIND_PROPOSER, confidence)
+    _derive_from_captions(g, cc, members)
     for why in reasons:
         g.add((cc, ILADUB.refusedBecause, Literal(why)))
     return KeyNameResolution("quarantined", None, "reference-refused", 0, None, cc)
@@ -314,12 +330,16 @@ def _resolve_implicit(markers, contract: Contract, graph: Graph,
     kind, confidence, why = implicit.kind_proposer.propose_kind(labels, implicit.headers)
     key_label = KEY_LABEL_OF_KIND.get(kind)
     if key_label is None:                                   # CANNOT_TELL: no claim to dispose
-        return _refuse_implicit(graph, kind, markers, confidence, ["proposer: %s" % kind])
+        # The label makes no claim: the abstention token is not a key name and is not on the
+        # page, so the candidate is labelled with the group's own caption labels, joined as the
+        # surface text joins them — text the source carries, naming no dimension.
+        return _refuse_implicit(graph, ", ".join(labels), markers, confidence,
+                                ["proposer: %s" % kind], group.members)
 
     field = exact_field(SurfaceConcept(key_label, "", "na"), contract)
     if field is None:
         return _refuse_implicit(graph, key_label, markers, confidence,
-                                ["no contract field named %s" % key_label])
+                                ["no contract field named %s" % key_label], group.members)
 
     o1 = siblings_isomorphic(implicit.evidence, group)
     o2 = resolve_group(implicit.reference, labels)
@@ -342,7 +362,7 @@ def _resolve_implicit(markers, contract: Contract, graph: Graph,
             "sibling country with exactly one port-function row per member; members with no "
             "port-function row at all: %r" % (implicit.reference.sha256, labels, unmatched))
     if reasons:
-        return _refuse_implicit(graph, key_label, markers, confidence, reasons)
+        return _refuse_implicit(graph, key_label, markers, confidence, reasons, group.members)
 
     gns = _emit_reference_promotion(
         graph, key_label, markers, field, kind, confidence,

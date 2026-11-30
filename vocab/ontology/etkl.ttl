@@ -241,4 +241,4 @@ etkl:namesTerm a owl:ObjectProperty ;
 
 etkl:referenceMatch a owl:ObjectProperty ;
     rdfs:label "reference match"@en ;
-    rdfs:comment "Points a caption's concept at the reference row it was resolved to (for example a UN/LOCODE row IRI such as urn:iladub:unlocode:AUGET). The object is the row's IRI, never a literal. Domain and range deliberately left undeclared: an rdfs:domain would RDFS-entail every subject of the relation into a class under inference=\"rdfs\", and the row is whatever the reference table mints."@en .
+    rdfs:comment "Points a section-caption node (a tab:SectionCaption, the caption itself, not a concept read from it) at the reference row it was resolved to (for example a UN/LOCODE row IRI such as urn:iladub:unlocode:AUGET). The object is the row's IRI, never a literal. Domain and range deliberately left undeclared: an rdfs:domain would RDFS-entail every subject of the relation into a class under inference=\"rdfs\", and the row is whatever the reference table mints."@en .

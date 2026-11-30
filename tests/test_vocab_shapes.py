@@ -219,3 +219,22 @@ def test_reference_match_literal_rejected():
         _RESOLVER_ONT,
     )
     assert "An etkl:referenceMatch must point at a reference row IRI, never a literal." in fired, fired
+
+
+def test_reference_match_example_subject_is_a_section_caption():
+    """The worked example puts etkl:referenceMatch on the node the code writes it on — a
+    tab:SectionCaption (src/iladub/splitkey.py `_resolve_implicit`) — and the refusal on a
+    CandidateConcept derived from its caption (final review I2)."""
+    from rdflib import Namespace, RDF
+    ETKLNS = Namespace("https://w3id.org/iladub/etkl#")
+    TABNS = Namespace("https://w3id.org/iladub/tab#")
+    ILNS = Namespace("https://w3id.org/iladub#")
+    PROVNS = Namespace("http://www.w3.org/ns/prov#")
+    g = _g(os.path.join(EX, "reference-match-conformant.ttl"))
+    subjects = set(g.subjects(ETKLNS.referenceMatch, None))
+    assert subjects and all((s, RDF.type, TABNS.SectionCaption) in g for s in subjects), subjects
+    refused = set(g.subjects(ILNS.refusedBecause, None))
+    assert refused and all((c, RDF.type, ILNS.CandidateConcept) in g for c in refused), refused
+    for c in refused:
+        caps = set(g.objects(c, PROVNS.wasDerivedFrom))
+        assert caps and all((cap, RDF.type, TABNS.SectionCaption) in g for cap in caps), c

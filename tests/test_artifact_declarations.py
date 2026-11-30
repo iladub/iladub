@@ -327,6 +327,9 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # `tests/reference-match-literal-leak.ttl` (CLAUDE.md § Serialization). Measured as a SET after
     # `git add`: added = exactly those two, removed = none. Not carved out: they name declared
     # `etkl:`/`iladub:` terms only (`etkl:referenceMatch`, `iladub:refusedBecause`).
+    # RE-MEASURED 2026-11-30 (final-review fix wave, I2): the example's referenceMatch subject is
+    # now a `tab:SectionCaption` (with `tab:captionText`), the node the code writes it on. Both
+    # are declared in `tab.ttl`; the file population does not move.
     # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 3): the `.rq` population is **61** —
     # `vocab/queries/caption-groups.rq` and `vocab/queries/leaf-headers.rq`. Measured as a SET
     # against `64327595`'s `vocab/queries/*.rq`: added = exactly those two, removed = none. Every

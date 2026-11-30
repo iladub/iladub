@@ -32,7 +32,7 @@ import pytest
 
 from pathlib import Path
 
-from rdflib import RDF, Graph, Namespace
+from rdflib import RDF, Graph, Namespace, URIRef
 
 REPO = Path(__file__).resolve().parent.parent
 CBH = REPO / "corpus" / "ag-trade" / "cbh-stem-2026-08-03.pdf"
@@ -271,6 +271,7 @@ needs_unlocode = pytest.mark.skipif(
 
 ETKLNS = Namespace("https://w3id.org/iladub/etkl#")
 DECNS = Namespace("https://w3id.org/iladub/dec#")
+PROVNS = Namespace("http://www.w3.org/ns/prov#")
 CBH_ROWS = {"GERALDTON": "urn:iladub:unlocode:AUGET", "KWINANA": "urn:iladub:unlocode:AUKWI",
             "ALBANY": "urn:iladub:unlocode:AUALH", "ESPERANCE": "urn:iladub:unlocode:AUEPR"}
 
@@ -383,6 +384,25 @@ def test_cbh_row1_notices_stay_proposed(cbh_document, cbh_implicit):
         assert why and all(w.startswith("proposer:") or w.startswith("O2") for w in why), why
     row1 = [t for t in refused if t.startswith("BERTH MAY BE UNAVAILABLE 2000HRS 04TH AUG")]
     assert len(row1) == 1 and "PORT MAINTENANCE SHUTDOWN AM 01ST SEPT" in row1[0], refused
+
+    # PROVENANCE TO THE PAGE (final review I3): the refusal is reached FROM THE CAPTIONS, through
+    # the group candidate's prov:wasDerivedFrom, never by matching its surface text. The row-1
+    # group is the one at the port group's own position, one caption row down.
+    from iladub.etkl.captiongroup import caption_groups
+    groups = caption_groups(cbh_document.graph)
+    (ports,) = [gr for gr in groups if sorted(m[1] for m in gr.members) == sorted(CBH_ROWS)]
+    (notice_row,) = [gr for gr in groups if gr.position == (ports.position[0], 1)]
+    notice_caps = {URIRef(cap) for cap, _l, _t in notice_row.members}
+    reached = {cc for cap in notice_caps for cc in g.subjects(PROVNS.wasDerivedFrom, cap)
+               if (cc, ILADUB.refusedBecause, None) in g}
+    assert len(reached) == 1, reached
+    (cc,) = reached
+    assert set(g.objects(cc, PROVNS.wasDerivedFrom)) == notice_caps
+    assert all(str(w).startswith(("proposer:", "O2")) for w in g.objects(cc, ILADUB.refusedBecause))
+    # And every refusal names its whole caption group, so none is reachable only by its text.
+    member_sets = [{URIRef(c) for c, _l, _t in gr.members} for gr in groups]
+    for cc in set(g.subjects(ILADUB.refusedBecause, None)):
+        assert set(g.objects(cc, PROVNS.wasDerivedFrom)) in member_sets, cc
 
     notices = [c for c in g.subjects(RDF.type, ILADUB.CandidateConcept)
                if any(k in str(g.value(c, ILADUB.surfaceText)) for k in ("BERTH", "MAINTENANCE"))]

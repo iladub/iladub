@@ -11,11 +11,12 @@ proposer. The contract is examples/shipping/cbh-contract.ttl with ONLY `cbh:f-po
 `etkl:admissibleScheme` and the `cbh:scheme-port` members removed (§ 11 Q4). The four CBH labels
 are the only port names in this file (Global Constraints, anti-goals).
 """
+import hashlib
 from pathlib import Path
 
 import pytest
 from pyshacl import validate as pyshacl_validate
-from rdflib import RDF, Graph, Literal, Namespace, URIRef
+from rdflib import RDF, RDFS, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import SKOS, XSD
 
 from iladub.etkl.captiongroup import caption_groups, siblings_isomorphic
@@ -58,7 +59,8 @@ def _reference(tmp_path) -> SeaportReference:
     p = tmp_path / "code-list.csv"
     p.write_text(CSV_HEADER + "\n" + "\n".join(
         f",{c},{loc},{n},{n},,AI,{f},,,," for c, loc, n, f in rows) + "\n", encoding="utf-8")
-    return SeaportReference.load(p)
+    # A synthetic file is not the production snapshot, so it is loaded against its own digest.
+    return SeaportReference.load(p, expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
 
 
 def _stripped_contract(tmp_path):
@@ -194,6 +196,11 @@ def test_cbh_shaped_group_promoted(tmp_path):
     assert {URIRef(r) for r in EXPECTED_ROWS.values()} <= used
     assert set(caption_of.values()) <= used
     assert not _refusals(g)
+    # Provenance to the page for the GROUP candidate (final review I3): the one candidate the
+    # decision reviews is derived from every member caption, not only from the fixed
+    # split-key-naming region.
+    (cand,) = g.objects(pd, ILADUB.reviews)
+    assert set(g.objects(cand, PROV.wasDerivedFrom)) == set(caption_of.values())
 
     shapes, ont = _all_shapes_and_ontology()
     conforms, _, text = pyshacl_validate(g, shacl_graph=shapes, ont_graph=ont,
@@ -259,6 +266,11 @@ def test_cannot_tell_never_promotes(tmp_path):
     assert _refusals(g) == ["proposer: CANNOT_TELL"]
     assert not _pds(g) and not _gns(g)
     assert not set(g.subject_objects(ETKL.referenceMatch))   # O2 never ran
+    # The abstention token is not a key name and is not on the page (final review Minor 2): the
+    # candidate is labelled with the group's own caption labels, as its surface text joins them.
+    (cand,) = g.subjects(RDF.type, ILADUB.CandidateConcept)
+    assert [str(o) for o in g.objects(cand, RDFS.label)] == [", ".join(_labels(group))]
+    assert g.value(cand, RDFS.label) == g.value(cand, ILADUB.surfaceText)
 
 
 def test_no_port_field_refused(tmp_path):
@@ -278,11 +290,22 @@ def test_no_port_field_refused(tmp_path):
     assert not _pds(g) and not _gns(g)
 
 
-@pytest.mark.parametrize("case", ["o1", "o2", "cannot_tell"])
+@pytest.mark.parametrize("case", ["o1", "o2", "cannot_tell", "no_field"])
 def test_refusal_mints_no_decision_holon(tmp_path, case):
     """§ 10 item 6: every refusal leaves exactly one quarantined, self-describing candidate and
-    no decision holon of any kind."""
-    if case == "o1":
+    no decision holon of any kind. The candidate is derived from every member caption (final
+    review I3), so its refusal is reachable from the page without matching surface text."""
+    contract = _stripped_contract(tmp_path)
+    if case == "no_field":
+        g0 = Graph().parse(CONTRACT, format="turtle")
+        g0.remove((CBH["cbh-contract"], ETKL.hasField, CBH["f-port"]))
+        g0.remove((CBH["f-port"], None, None))
+        p = tmp_path / "no-port.ttl"
+        g0.serialize(p, format="turtle")
+        contract = load_contract(str(p))
+        evidence, group = _evidence(PORTS)
+        kind = "SEAPORT"
+    elif case == "o1":
         evidence, group = _evidence(PORTS, headers_per_table=[list(HEADERS)] * 3
                                     + [list(HEADERS[:-1])])
         kind = "SEAPORT"
@@ -293,7 +316,7 @@ def test_refusal_mints_no_decision_holon(tmp_path, case):
         evidence, group = _evidence(PORTS)
         kind = "CANNOT_TELL"
     g = Graph()
-    res = resolve_split_key_name(_labels(group), _stripped_contract(tmp_path), _stripped_terms(),
+    res = resolve_split_key_name(_labels(group), contract, _stripped_terms(),
                                  _RaisingProposer(), g,
                                  implicit=_inputs(group, evidence, _reference(tmp_path), kind))
     assert res.outcome == "quarantined"
@@ -304,6 +327,8 @@ def test_refusal_mints_no_decision_holon(tmp_path, case):
     (cand,) = cands
     assert g.value(cand, ILADUB.status) == ILADUB.proposed
     assert g.value(cand, ILADUB.refusedBecause) is not None
+    captions = {URIRef(cap) for cap, _label, _table in group.members}
+    assert set(g.objects(cand, PROV.wasDerivedFrom)) == captions
     shapes, ont = _all_shapes_and_ontology()
     conforms, _, text = pyshacl_validate(g, shacl_graph=shapes, ont_graph=ont,
                                          inference="rdfs", advanced=True)

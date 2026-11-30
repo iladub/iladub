@@ -4,7 +4,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Doc impact:** none. Record ids do not change (spec § 12, § 5.5). The vocabulary gains two properties, which is an increment to `vocab/` but not to the released site's claims. **Re-grade at Task 7** if the corpus diff says otherwise.
+**Doc impact:** increment. Two new owned terms — `iladub:refusedBecause` (`vocab/ontology/iladub.ttl`) and `etkl:referenceMatch` (`vocab/ontology/etkl.ttl`) — one new shape, `etkl:ReferenceMatchShape` (`vocab/shapes/etkl-shapes.ttl`), and the exemplars section "The implicit entity (2026-11-30) — what is GERALDTON?" in `docs/wiki/concepts/neurosymbolic-exemplars.md`, a page that carries `promoted_to`. Record ids do not change (spec § 12, § 5.5). Queues for the next release; blocks nothing in this loop. (Re-graded from `none` in the final-review fix wave, following `plans/2026-08-25-the-membrane-reports-its-health.md:31`.)
 
 **Goal:** a section-caption group that the supplied knowledge does not ground is flagged. A NEURAL proposer gives it a kind from a closed list, and it is promoted only if O1 (sibling schema-isomorphism) and O2 (exact pinned UN/LOCODE membership, with the sibling-country filter) both admit. Each label then grounds to its reference row through an `iladub:PromotionDecision`.
 
