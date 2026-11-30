@@ -262,3 +262,12 @@ PROPOSITIONS to be reconciled into §§ 5–6 in a fresh session. It does not ye
 6. **pdfplumber strategy (lines / text).** An unmeasured setting is a tuned parameter. *Proposed:*
    new M6 runs both strategies through M1/M3/M4. A strategy is kept only if it is independent of
    iladub (M4) and its flags are not noise (M3). Possibly neither.
+
+### 10.1 Owner rulings on items 4 and 5 (2026-11-30, via AskUserQuestion; recorded only here)
+
+- **Item 4: withdraw only.** A verdict against iladub supersedes its assertion with a
+  `dec:DecisionHolon`, and the cell goes back to being a proposition. Nothing replaces it: the
+  reader's grouping was never grounded either.
+- **Item 5: required for the baseline.** The panel runs whenever the `panel` extra is installed.
+  `corpus_baseline.py` refuses to regenerate without it and records the reader versions in
+  `inputs.json`. Compiles without the extra stay byte-identical to today (F5).
