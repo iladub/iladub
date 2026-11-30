@@ -97,7 +97,7 @@ def test_pdfplumber_merges_tight_cells_but_rule_aware_splits():
         "expected pdfplumber to merge the tight header cells into a blob"
     # fix: rule-aware re-extraction splits by the author's rule columns
     xs = sorted({round(r.x, 2) for r in extract_rules(p)})
-    lines = rule_aware_lines(extract_chars(p), xs)
+    lines = rule_aware_lines(extract_chars(p), xs, page=0)
     header = [w.text for w in lines[0].words]
     assert header == meta["headers"], f"rule-aware header {header} != {meta['headers']}"
 
@@ -137,6 +137,6 @@ def test_interior_only_rules_do_not_drop_edge_columns():
     chars = [Char("A", 10, 20, 0, 8), Char("A", 20, 30, 0, 8),      # col 0 ("AA") left of first rule
              Char("B", 40, 50, 0, 8), Char("B", 50, 60, 0, 8),      # col 1 ("BB") between rules
              Char("C", 70, 80, 0, 8), Char("C", 80, 90, 0, 8)]      # col 2 ("CC") right of last rule
-    lines = rule_aware_lines(chars, [35.0, 65.0])                    # interior separators only
+    lines = rule_aware_lines(chars, [35.0, 65.0], page=0)                    # interior separators only
     cells = [w.text for w in lines[0].words]
     assert cells == ["AA", "BB", "CC"], f"edge columns dropped: {cells}"
