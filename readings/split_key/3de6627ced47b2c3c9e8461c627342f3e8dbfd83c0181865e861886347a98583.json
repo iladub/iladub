@@ -1,0 +1,5 @@
+{
+ "confidence": 0.95,
+ "kind": "CANNOT_TELL",
+ "rationale": "These labels describe operational status and availability notices for a berth or port facility, not names of seaports themselves."
+}

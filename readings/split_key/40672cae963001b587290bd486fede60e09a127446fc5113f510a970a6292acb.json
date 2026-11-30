@@ -1,0 +1,5 @@
+{
+ "confidence": 0.95,
+ "kind": "SEAPORT",
+ "rationale": "Geraldton, Kwinana, Albany, and Esperance are all known seaports in Western Australia, and the table contains shipping-related columns (Vessel Name, Loading Status, ETA, ETD, Volume) consistent with port operations data."
+}
