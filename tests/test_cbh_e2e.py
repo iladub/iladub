@@ -428,6 +428,12 @@ def test_cbh_f5_real_scheme_supplied_is_untouched(cbh_document, cbh_grounded, tm
     res, g, asked = _ground_implicit(cbh_document.graph, tmp_path, stripped=False, reference=True)
     _c, _t, _s, res_none, _g = cbh_grounded
     print(f"\nF5 real: scheme+reference {res}; scheme only {res_none}; asked {len(asked.keys)}")
+    # closed under replay: every kind question this grounding asks has a recorded reading, so the
+    # result is the recorded proposer's, never a silent CANNOT_TELL from a missing key
+    from iladub.implicitkey_reader import READINGS_DIR
+    assert asked.keys
+    missing = [k for k in asked.keys if not (READINGS_DIR / f"{k}.json").is_file()]
+    assert not missing, missing
     assert not list(g.triples((None, ETKLNS.referenceMatch, None)))
     assert (res.grounded, res.proposed) == (res_none.grounded, res_none.proposed) == (183, 749)
     for r in table_records(cbh_document.graph):

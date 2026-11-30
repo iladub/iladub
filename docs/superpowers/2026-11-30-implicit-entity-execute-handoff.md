@@ -1,5 +1,7 @@
 **Serves:** maintenance — loop C (implicit-entity resolver), execution handoff.
 
+**Topic:** contracts and grounding · **Date:** 2026-11-30
+
 # Handoff: execute the implicit-entity resolver plan (2026-11-30)
 
 **Doc impact:** none.

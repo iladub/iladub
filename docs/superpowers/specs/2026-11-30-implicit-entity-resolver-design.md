@@ -403,3 +403,24 @@ more than one country, O2 refuses the whole group. This makes the owner's "doubl
 port names" exact: it is closed within the group, uses no tolerance, and adds no fuzzy step. It
 supersedes § 5.4's "optional country filter when the document states one" for this loop. A member
 that still has more than one row after the filter makes O2 refuse the group.
+
+## 15. Erratum to § 12: the stripped tally (2026-11-30, Task 7)
+
+§ 12 reports the scheme-stripped grounding as 134 grounded / 798 proposed with 0 `cbh:port`.
+That figure does **not** reproduce. Measured in Task 7 with the abstaining grounding proposer of
+`tests/test_cbh_e2e.py` and `validate_shapes=True`, by a scratch script run once per tree
+(`PYTHONPATH=src .venv/bin/python tallies.py <scratch> "$PWD" scheme,stripped <cbh.nt>`):
+
+```
+main @ be299da7 (temporary detached worktree, since removed):
+scheme   FeedResult(records=57, grounded=183, proposed=749) | cbh:port triples 49 | sectioned records w/ port 49 of 49
+stripped FeedResult(records=57, grounded=138, proposed=794) | cbh:port triples 4  | sectioned records w/ port 0 of 49
+spec/implicit-entity-resolver, no reference: the same 183/749 and 138/794
+```
+
+The stripped figure is **138 / 794**. The extra 4 grounded are table 10's records `p0_table10-r1..r4`,
+whose `cbh:port` values are `ALB`, `ESP`, `GER` and `KWI`. They ground whenever the `cbh:f-port`
+scheme is stripped, with or without the reference, so they predate this loop. The 49
+section-prefixed records still carry no `cbh:port` when stripped, which is what § 12 needed. With
+the reference the stripped grounding is 187 / 745 (+49, −49). Full commands and output are in the
+Task 7 report (`.superpowers/sdd/2026-11-30-implicit-entity-resolver/task-7-report.md`, untracked).
