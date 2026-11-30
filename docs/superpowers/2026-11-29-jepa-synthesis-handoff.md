@@ -89,6 +89,24 @@ so it is handed off. Part 5 is graded per action.
   - The arms' venvs were in the scratchpad and may be gone. Reinstall from `04-parser-spike.md`
     (versions listed there).
 
+- **5f. Owner's capability ruling (2026-11-30, in conversation; recorded only here and in memory).**
+  CBH's spanning band `GERALDTON` is neither a header level nor a title. It is the implicit pair
+  `port: GERALDTON`, left unstated by the author as domain knowledge. The owner, in substance:
+  *parsers are useless here. When an entity is ambiguous or implicit, iladub must FLAG it and run a
+  search with good reasoning to resolve what it is, confirming the reading by checking the sibling
+  values (the other port names).* For the truth file, the band stays as the outer `col_path` level
+  (what is printed). The README and provenance note it as an implied `port` dimension (Claude's
+  call, open to the owner).
+  **Mapping proposed, not designed (written at 161K):**
+  - flag: `iladub:CandidateConcept`;
+  - propose: a NEURAL closed question, "what kind of thing is this label", answered with a typed
+    role and never a value;
+  - dispose, two ways: (i) sibling consistency, where every band in the same role must resolve to
+    the same kind, closed within the holon; (ii) an external registry (e.g. UN/LOCODE) as the
+    role-binding channel the census found missing;
+  - promote: an `iladub:PromotionDecision` carrying the evidence.
+  This is a spec in its own right; it may also be the oracle the JEPA question (5a/5b) lacks.
+
 ## 1. Goal
 The owner's three asks, verbatim in substance: (1) read the paper in detail, all of it; (2) consider
 document understanding as vision plus experience, the eyes moving over the page as a sequence of
