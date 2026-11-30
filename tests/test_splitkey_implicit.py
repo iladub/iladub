@@ -188,6 +188,8 @@ def test_cbh_shaped_group_promoted(tmp_path):
     assert set(g.objects(pd, DEC.produced)) == gns
     assert {g.value(gn, ILADUB.wasPromotedBy) for gn in gns} == {pd}
     assert {g.value(gn, ILADUB.groundsTo) for gn in gns} == {URIRef(r) for r in EXPECTED_ROWS.values()}
+    # The field is data, not only prose: the one decision is regarding the property filled.
+    assert set(g.objects(pd, DEC.regarding)) == {CBH.port}
     used = set(g.objects(pd, PROV.used))
     assert {URIRef(r) for r in EXPECTED_ROWS.values()} <= used
     assert set(caption_of.values()) <= used
@@ -229,6 +231,8 @@ def test_non_isomorphic_plant_refused_by_o1(tmp_path):
     reasons = _refusals(g)
     assert len(reasons) == 1 and reasons[0].startswith("O1"), reasons
     assert not _pds(g) and not _gns(g)
+    # Evidence first: O2 succeeded, so its four facts are written although O1 refused.
+    assert len(set(g.subject_objects(ETKL.referenceMatch))) == 4
 
 
 def test_invented_names_refused_by_o2_even_if_seaport(tmp_path):

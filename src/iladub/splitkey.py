@@ -200,6 +200,31 @@ def _deliberate(g, pd, chosen_label, alternatives):
         g.add((pd, DEC.optionSpace, o))
 
 
+def _mint_pd(g, cand, agent, confidence, rationale):
+    """One PromotionDecision reviewing `cand`, decided by `agent`, with its recorded confidence
+    and rationale. Shared by both emitters. PROCEDURAL — it records; it decides nothing."""
+    pd = BNode()
+    g.add((pd, RDF.type, ILADUB.PromotionDecision))
+    g.add((pd, ILADUB.reviews, cand))
+    g.add((pd, DEC.decidedBy, agent))
+    g.add((pd, DEC.consideredEvidence, cand))
+    g.add((pd, DEC.confidence, Literal(Decimal(str(round(confidence, 6))))))
+    g.add((pd, DEC.rationale, Literal(rationale)))
+    return pd
+
+
+def _mint_gn(g, pd, grounds_to):
+    """One asserted GroundedNode produced by `pd`, grounded to `grounds_to` — paired both ways
+    (`wasPromotedBy` and `dec:produced`). Shared by both emitters. PROCEDURAL."""
+    gn = BNode()
+    g.add((gn, RDF.type, ILADUB.GroundedNode))
+    g.add((gn, ILADUB.wasPromotedBy, pd))
+    g.add((gn, ILADUB.groundsTo, URIRef(grounds_to)))
+    g.add((gn, ILADUB.status, ILADUB.asserted))
+    g.add((pd, DEC.produced, gn))
+    return gn
+
+
 def _emit_assertion(g, name, markers, grounds_to, suggester_iri, confidence, rationale,
                     anchor_iri, chosen_label, alternatives):
     """Mints exactly one CandidateConcept + one PromotionDecision + one GroundedNode —
@@ -211,21 +236,9 @@ def _emit_assertion(g, name, markers, grounds_to, suggester_iri, confidence, rat
     that cannot name what it weighed is not an accountable decision, and
     `dec:DecisionHolonShape` refuses it."""
     cand, agent = _emit_candidate(g, name, markers, anchor_iri, suggester_iri, confidence)
-    pd = BNode()
-    g.add((pd, RDF.type, ILADUB.PromotionDecision))
-    g.add((pd, ILADUB.reviews, cand))
-    g.add((pd, DEC.decidedBy, agent))
-    g.add((pd, DEC.consideredEvidence, cand))
-    g.add((pd, DEC.confidence, Literal(Decimal(str(round(confidence, 6))))))
-    g.add((pd, DEC.rationale, Literal(rationale)))
+    pd = _mint_pd(g, cand, agent, confidence, rationale)
     _deliberate(g, pd, chosen_label, alternatives)
-    gn = BNode()
-    g.add((gn, RDF.type, ILADUB.GroundedNode))
-    g.add((gn, ILADUB.wasPromotedBy, pd))
-    g.add((gn, ILADUB.groundsTo, URIRef(grounds_to)))
-    g.add((gn, ILADUB.status, ILADUB.asserted))
-    g.add((pd, DEC.produced, gn))
-    return gn
+    return _mint_gn(g, pd, grounds_to)
 
 
 def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, rationale,
@@ -247,13 +260,14 @@ def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, ra
     from .etkl.membrane import suggester_agent
     rule = suggester_agent(_REFERENCE_RULE)
     g.add((rule, RDF.type, ILADUB.Suggester))
-    pd = BNode()
-    g.add((pd, RDF.type, ILADUB.PromotionDecision))
-    g.add((pd, ILADUB.reviews, cand))
-    g.add((pd, DEC.decidedBy, rule))
-    g.add((pd, DEC.consideredEvidence, cand))
-    g.add((pd, DEC.confidence, Literal(Decimal(str(round(confidence, 6))))))   # recorded, never gated
-    g.add((pd, DEC.rationale, Literal(rationale)))
+    pd = _mint_pd(g, cand, rule, confidence, rationale)      # confidence recorded, never gated
+    # THE FIELD, AS DATA (fix round 1). The decision is regarding the contract property the
+    # members fill — the same IRI arms 1-3 bind (`groundsTo field.fills_property`) and that
+    # `ground._emit_grounded` writes as a record's predicate. `dec:regarding` is existing dec
+    # vocabulary whose domain admits a DecisionHolon ("names the subject matter the decision
+    # addressed"); every GN reaches it through `wasPromotedBy`. GroundedNodeShape is untouched
+    # (§ 11 Q4): each GN's `groundsTo` stays its reference row.
+    g.add((pd, DEC.regarding, URIRef(field.fills_property)))
     _deliberate(
         g, pd,
         "kind %s: fill contract field '%s' with every member, each grounded to its reference row"
@@ -268,13 +282,8 @@ def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, ra
         row = rows[label]
         g.add((pd, PROV.used, URIRef(row)))
         g.add((pd, PROV.used, URIRef(cap_iri)))
-        gn = BNode()
-        g.add((gn, RDF.type, ILADUB.GroundedNode))
-        g.add((gn, ILADUB.wasPromotedBy, pd))
-        g.add((gn, ILADUB.groundsTo, URIRef(row)))
-        g.add((gn, ILADUB.status, ILADUB.asserted))
+        gn = _mint_gn(g, pd, row)
         g.add((gn, PROV.wasDerivedFrom, URIRef(cap_iri)))         # provenance to the page
-        g.add((pd, DEC.produced, gn))
         gns.append(gn)
     return tuple(gns)
 
