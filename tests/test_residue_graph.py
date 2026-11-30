@@ -290,4 +290,8 @@ def test_the_graph_reports_parked_rows_and_the_structural_candidates():
     # candidate: its open neighbours R47, R243, R262, R272 and R284-R287 remain. Controlled:
     # `--candidates` over HEAD's register files and manifest (c5f113b) is 110, over the branch's 112,
     # and the diff is exactly R349 and R350.
-    assert len(expected) == 112
+    # RE-MEASURED 2026-11-30 (R351-R357 raised, branch spec/implicit-entity-resolver): 112 -> 119,
+    # ADDED = [351, 352, 353, 354, 355, 356, 357], REMOVED = []. None of the seven is cited by a
+    # `prog:blockedBy` or has an open neighbour. Controlled: `--candidates` over main's register files
+    # (git archive of be299da7) gives 112, over the branch's 119, and the diff is exactly R351-R357.
+    assert len(expected) == 119
