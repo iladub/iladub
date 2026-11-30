@@ -36,9 +36,17 @@ sources:
   - tests/etkl/test_span_covers_query.py
   - tests/etkl/test_span_donation_reading.py
   - tests/test_feed_key_split.py
+  - vocab/queries/caption-groups.rq
+  - vocab/queries/leaf-headers.rq
+  - vocab/queries/implicit-entity-flag.rq
+  - src/iladub/etkl/captiongroup.py
+  - src/iladub/unlocode.py
+  - src/iladub/implicitkey_reader.py
+  - baml_src/split_key_name.baml
+  - tests/test_feed_implicit.py
 related: ["[[dimension-split]]"]
 confidence: high
-updated: 2026-09-13
+updated: 2026-11-30
 promoted_to: docs/neurosymbolic-first.md
 ---
 
@@ -457,3 +465,53 @@ no tolerance at all.
   shipped membrane — measured, and left open rather than patched, because interval containment
   makes it unreachable from this derivation and authoring a shape for it was outside this loop's
   disposal (R222).
+
+## The implicit entity (2026-11-30) — what is GERALDTON?
+
+*Readings in this section were taken on 2026-11-30, on `corpus/ag-trade/cbh-stem-2026-08-03.pdf`.
+Spec: `docs/superpowers/specs/2026-11-30-implicit-entity-resolver-design.md` §§ 11–14.*
+
+A section caption that names an entity without naming its field (GERALDTON over a block of
+vessel rows) is quarantined today when the contract's port field has no scheme. The resolver
+admits such a caption group only when two independent checks agree, after a closed-kind
+proposal. One exemplar per class:
+
+- **O1, sibling schema-isomorphism — AXIOM** (`vocab/queries/caption-groups.rq`,
+  `vocab/queries/leaf-headers.rq`, glued by `src/iladub/etkl/captiongroup.py`
+  `siblings_isomorphic`). Which captions share one structural position is a derivation: the
+  (stack-or-chain head, `tab:captionRow` n) pair, read from `tab:inStack` / `tab:continuesTable`
+  and `tab:hasCaption`. Whether the members head the same schema is exact multiset equality of
+  their leaf-header labels, closed within the one group (the holon is the closure boundary).
+  No tolerance. It is necessary and not sufficient: on CBH the row-1 notice strips head the
+  same four isomorphic sub-tables, so O1 admits them too (spec § 12), and a second check has to
+  refuse them.
+
+- **O2, the pinned reference — justified PROCEDURAL** (`src/iladub/unlocode.py`
+  `resolve_group`). Exact membership in external data that is not RDF evidence: the UN/LOCODE
+  code list, fetched locally and pinned by sha256, never committed. Casefolded exact equality on
+  `Name`/`NameWoDiacritics` with port function `1`; the sibling country is the intersection of
+  the members' countries and must hold exactly one, or the whole group is refused (§ 14). On CBH
+  ALBANY matches AU ALH and US ALB, and the siblings fix it to AU. The answer is on the list,
+  not a reading judgement, so it is not NEURAL, and there is no evidence graph to query, so it
+  is not AXIOM.
+
+- **The kind proposer — NEURAL, recorded** (`baml_src/split_key_name.baml`
+  `ProposeImplicitKind`, `src/iladub/implicitkey_reader.py`). One small question a reader answers
+  at a glance: what kind of thing are these labels? The answer is closed to K = {`SEAPORT`,
+  `CANNOT_TELL`}; the key label comes from the kind through a closed table in code, never from
+  the model, and the model never returns a value from the page. Answers are recorded under
+  `readings/split_key/`, keyed by sha256 of the question, and replayed; a compile never calls a
+  model. Confidence is recorded and never gated. On CBH five questions are asked and five are
+  recorded: the port group answers `SEAPORT` (0.95), and the four notice groups answer
+  `CANNOT_TELL`.
+
+- **What it measures.** With the port scheme stripped and the reference supplied, CBH grounds
+  187 / 745 instead of 138 / 794: the 49 section-prefixed records' captions are promoted
+  (11 + 17 + 15 + 6) to `urn:iladub:unlocode:{AUGET,AUKWI,AUALH,AUEPR}`, each under a decision
+  that is `dec:partOf` the group's, and the membrane conforms. With the scheme supplied the
+  reference changes nothing (183 / 749, 0 `etkl:referenceMatch`). Pinned by
+  `tests/test_cbh_e2e.py` (corpus-marked).
+
+- **Exposure.** The proposer's web search and band crop allowed by § 5.3 were not built, and K
+  holds one real kind. Both are open residues, as are the provisional `urn:iladub:unlocode:` IRI
+  scheme and the licence question that fetching avoided rather than answered.

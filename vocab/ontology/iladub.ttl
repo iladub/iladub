@@ -147,3 +147,7 @@ iladub:extractor a owl:DatatypeProperty ;
     rdfs:domain etkl:SemanticDataContract ;
     rdfs:range rdfs:Literal ;
     rdfs:comment "Name of the build-time-generated BAML function that extracts this contract's fields."@en .
+
+iladub:refusedBecause a owl:DatatypeProperty ;
+    rdfs:label "refused because"@en ; rdfs:domain iladub:CandidateConcept ;
+    rdfs:comment "Why a concept stayed a proposition: the resolver's own reason for declining to ground it, carried on the quarantined CandidateConcept so the refusal is self-describing and nothing is fabricated to fill the gap (CLAUDE.md §3, §7). Range deliberately left open so a language-tagged rationale (rdf:langString) is admitted, not only xsd:string."@en .

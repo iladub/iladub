@@ -59,15 +59,25 @@ from decimal import Decimal
 
 from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace, URIRef
 
+from .etkl.captiongroup import CaptionGroup, siblings_isomorphic
 from .ground import (_UNIQUE_ADMITTING_FIELD_RULE, Contract, ContractField, SurfaceConcept,
                      exact_field, scheme_member)
+from .implicitkey_reader import KEY_LABEL_OF_KIND, KINDS, ImplicitKindProposer
+from .unlocode import SeaportReference, resolve_group
 
 ILADUB = Namespace("https://w3id.org/iladub#")
 DEC = Namespace("https://w3id.org/iladub/dec#")
+ETKL = Namespace("https://w3id.org/iladub/etkl#")
+PROV = Namespace("http://www.w3.org/ns/prov#")
 
 _GIST_CATEGORY = "https://w3id.org/semanticarts/ns/ontology/gist/Category"
 _EXPLICIT_RULE = "urn:iladub:suggester/explicit-marker-naming-rule"
 _MEMBERSHIP_RULE = _UNIQUE_ADMITTING_FIELD_RULE      # one rule, per NAME here, per VALUE in ground
+# The implicit-entity arm (spec 2026-11-30-implicit-entity-resolver § 5.4): the closed-kind
+# proposer SUGGESTS (it is the candidate's suggester); the O1 ∧ O2 rule DECIDES (it is the
+# promotion's accountable agent). Two agents, because the one that proposes never admits.
+_KIND_PROPOSER = "urn:iladub:suggester/implicit-kind-proposer"
+_REFERENCE_RULE = "urn:iladub:suggester/sibling-isomorphism-and-reference-rule"
 
 # "Port: GERALDTON" -> ("Port", "GERALDTON"). Requires a non-blank value after the colon
 # so a bare trailing ":" doesn't count as an explicit form.
@@ -83,13 +93,32 @@ class KeyNameResolution:
     """The cascade's verdict. `outcome` is "asserted" or "quarantined" (never anything
     else — there is no third epistemic state). `node` is the minted GroundedNode (asserted)
     or CandidateConcept (quarantined) identifier in `graph`, or None only when the
-    proposer returned no candidates at all to quarantine."""
+    proposer returned no candidates at all to quarantine.
+
+    The implicit-entity arm (`arm` "reference-disposed" / "reference-refused") promotes a whole
+    caption group under ONE decision, so there `node` is the tuple of its GroundedNodes in
+    member order (or the one quarantined CandidateConcept on a refusal), and `values` carries
+    each member's (label, reference row IRI). Every other arm leaves `values` empty."""
     outcome: str
     name: str | None
     arm: str
     ambiguity_score: int | None
     field: ContractField | None = None
     node: object = None
+    values: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class ImplicitInputs:
+    """What the implicit-entity arm needs beyond the cascade's own arguments: the caption group
+    (spec § 5.1, the unit of decision), the compiled document graph O1 reads, the pinned
+    reference O2 reads, the closed-kind proposer, and the group's leaf headers (the proposer's
+    context, part of its recorded question key)."""
+    group: CaptionGroup
+    evidence: Graph
+    reference: SeaportReference
+    kind_proposer: ImplicitKindProposer
+    headers: tuple[str, ...]
 
 
 def _field_local_name(field: ContractField) -> str:
@@ -171,6 +200,31 @@ def _deliberate(g, pd, chosen_label, alternatives):
         g.add((pd, DEC.optionSpace, o))
 
 
+def _mint_pd(g, cand, agent, confidence, rationale):
+    """One PromotionDecision reviewing `cand`, decided by `agent`, with its recorded confidence
+    and rationale. Shared by both emitters. PROCEDURAL — it records; it decides nothing."""
+    pd = BNode()
+    g.add((pd, RDF.type, ILADUB.PromotionDecision))
+    g.add((pd, ILADUB.reviews, cand))
+    g.add((pd, DEC.decidedBy, agent))
+    g.add((pd, DEC.consideredEvidence, cand))
+    g.add((pd, DEC.confidence, Literal(Decimal(str(round(confidence, 6))))))
+    g.add((pd, DEC.rationale, Literal(rationale)))
+    return pd
+
+
+def _mint_gn(g, pd, grounds_to):
+    """One asserted GroundedNode produced by `pd`, grounded to `grounds_to` — paired both ways
+    (`wasPromotedBy` and `dec:produced`). Shared by both emitters. PROCEDURAL."""
+    gn = BNode()
+    g.add((gn, RDF.type, ILADUB.GroundedNode))
+    g.add((gn, ILADUB.wasPromotedBy, pd))
+    g.add((gn, ILADUB.groundsTo, URIRef(grounds_to)))
+    g.add((gn, ILADUB.status, ILADUB.asserted))
+    g.add((pd, DEC.produced, gn))
+    return gn
+
+
 def _emit_assertion(g, name, markers, grounds_to, suggester_iri, confidence, rationale,
                     anchor_iri, chosen_label, alternatives):
     """Mints exactly one CandidateConcept + one PromotionDecision + one GroundedNode —
@@ -182,27 +236,155 @@ def _emit_assertion(g, name, markers, grounds_to, suggester_iri, confidence, rat
     that cannot name what it weighed is not an accountable decision, and
     `dec:DecisionHolonShape` refuses it."""
     cand, agent = _emit_candidate(g, name, markers, anchor_iri, suggester_iri, confidence)
-    pd = BNode()
-    g.add((pd, RDF.type, ILADUB.PromotionDecision))
-    g.add((pd, ILADUB.reviews, cand))
-    g.add((pd, DEC.decidedBy, agent))
-    g.add((pd, DEC.consideredEvidence, cand))
-    g.add((pd, DEC.confidence, Literal(Decimal(str(round(confidence, 6))))))
-    g.add((pd, DEC.rationale, Literal(rationale)))
+    pd = _mint_pd(g, cand, agent, confidence, rationale)
     _deliberate(g, pd, chosen_label, alternatives)
-    gn = BNode()
-    g.add((gn, RDF.type, ILADUB.GroundedNode))
-    g.add((gn, ILADUB.wasPromotedBy, pd))
-    g.add((gn, ILADUB.groundsTo, URIRef(grounds_to)))
-    g.add((gn, ILADUB.status, ILADUB.asserted))
-    g.add((pd, DEC.produced, gn))
-    return gn
+    return _mint_gn(g, pd, grounds_to)
+
+
+def _emit_reference_promotion(g, key_label, markers, field, kind, confidence, rationale,
+                              members, rows, reference_sha256):
+    """The implicit-entity arm's promotion: ONE CandidateConcept, ONE PromotionDecision, and
+    one GroundedNode PER CAPTION, each grounded to its reference row (spec § 5.4, § 11 Q4).
+
+    WHY NOT `_emit_assertion`. MEASURED (task 5 report): `_emit_assertion` mints its own `pd`
+    on every call and pairs it with exactly one `gn`, so calling it once per caption for the
+    four CBH members yields 4 PromotionDecisions, not the one decision this group is. The
+    group is admitted by ONE act — O1 and O2 hold of the group, not of any one member — so
+    the per-caption nodes must hang off a single `pd`. This sibling keeps everything else:
+    the candidate comes from `_emit_candidate` and the deliberation from `_deliberate`.
+
+    §8: PROCEDURAL — it records a decision `_resolve_implicit` has ALREADY made (O1 ∧ O2); it
+    decides nothing and carries no constant. The option space is not invented: it is the
+    closed `KINDS` table, the chosen kind plus every kind not chosen (§ 5.4)."""
+    cand, _ = _emit_candidate(g, key_label, markers, _GIST_CATEGORY, _KIND_PROPOSER, confidence)
+    _derive_from_captions(g, cand, members)
+    from .etkl.membrane import suggester_agent
+    rule = suggester_agent(_REFERENCE_RULE)
+    g.add((rule, RDF.type, ILADUB.Suggester))
+    pd = _mint_pd(g, cand, rule, confidence, rationale)      # confidence recorded, never gated
+    # THE FIELD, AS DATA (fix round 1). The decision is regarding the contract property the
+    # members fill — the same IRI arms 1-3 bind (`groundsTo field.fills_property`) and that
+    # `ground._emit_grounded` writes as a record's predicate. `dec:regarding` is existing dec
+    # vocabulary whose domain admits a DecisionHolon ("names the subject matter the decision
+    # addressed"); every GN reaches it through `wasPromotedBy`. GroundedNodeShape is untouched
+    # (§ 11 Q4): each GN's `groundsTo` stays its reference row.
+    g.add((pd, DEC.regarding, URIRef(field.fills_property)))
+    _deliberate(
+        g, pd,
+        "kind %s: fill contract field '%s' with every member, each grounded to its reference row"
+        % (kind, _field_local_name(field)),
+        [("kind %s" % other,
+          "O1 (sibling schema-isomorphism) and O2 (the pinned reference, sha256 %s, one sibling "
+          "country, one port row per member) both admitted the group as %s; %s is not that kind"
+          % (reference_sha256, kind, other))
+         for other in sorted(KINDS - {kind})])
+    gns = []
+    for cap_iri, label, _table in members:
+        row = rows[label]
+        g.add((pd, PROV.used, URIRef(row)))
+        g.add((pd, PROV.used, URIRef(cap_iri)))
+        gn = _mint_gn(g, pd, row)
+        g.add((gn, PROV.wasDerivedFrom, URIRef(cap_iri)))         # provenance to the page
+        gns.append(gn)
+    return tuple(gns)
+
+
+def _derive_from_captions(g, cand, members):
+    """Provenance to the page (CLAUDE.md principle 6) for the GROUP candidate: one
+    `prov:wasDerivedFrom` per member caption node. `_emit_candidate`'s `fromRegion` is the fixed
+    `urn:iladub:region:split-key-naming`, which names no caption, table or page; without this
+    link "why is this group still proposed" is answerable only by matching `surfaceText`.
+
+    Safe against the implicit-entity flag (measured, final-fix report I3): the flag selects
+    suggester `no-admissible-field-rule`, this candidate's suggester is `implicit-kind-proposer`,
+    and the flag runs over pass 1's triples ∪ the compiled graph, never over the cascade's output.
+    PROCEDURAL — it records where the group was read from; it decides nothing."""
+    for cap_iri, _label, _table in members:
+        g.add((cand, PROV.wasDerivedFrom, URIRef(cap_iri)))
+
+
+def _refuse_implicit(g, name, markers, confidence, reasons, members):
+    """A refusal mints NO decision holon (spec § 10 item 6): the group stays one quarantined
+    CandidateConcept, carrying one `iladub:refusedBecause` per refuser and derived from every
+    member caption (`_derive_from_captions`). PROCEDURAL — it records refusals already decided."""
+    cc, _ = _emit_candidate(g, name, markers, _GIST_CATEGORY, _KIND_PROPOSER, confidence)
+    _derive_from_captions(g, cc, members)
+    for why in reasons:
+        g.add((cc, ILADUB.refusedBecause, Literal(why)))
+    return KeyNameResolution("quarantined", None, "reference-refused", 0, None, cc)
+
+
+def _resolve_implicit(markers, contract: Contract, graph: Graph,
+                      implicit: ImplicitInputs) -> KeyNameResolution:
+    """The implicit-entity arm (spec § 5.4 as revised by § 13; § 14): NEURAL proposes the kind,
+    O1 ∧ O2 dispose. No single check admits, and confidence is recorded, never gated.
+
+    §8 classes, per step: the kind is the recorded NEURAL proposer's; the key label comes from
+    the closed `KEY_LABEL_OF_KIND` table, never the model; the field is `exact_field` (AXIOM,
+    as arm 1); O1 is `siblings_isomorphic` (AXIOM, closed within the group); O2 is
+    `resolve_group` (PROCEDURAL exact lookup in external non-RDF data). This function only
+    sequences them and records the verdict."""
+    group = implicit.group
+    labels = [label for _cap, label, _table in group.members]
+
+    kind, confidence, why = implicit.kind_proposer.propose_kind(labels, implicit.headers)
+    key_label = KEY_LABEL_OF_KIND.get(kind)
+    if key_label is None:                                   # CANNOT_TELL: no claim to dispose
+        # The label makes no claim: the abstention token is not a key name and is not on the
+        # page, so the candidate is labelled with the group's own caption labels, joined as the
+        # surface text joins them — text the source carries, naming no dimension.
+        return _refuse_implicit(graph, ", ".join(labels), markers, confidence,
+                                ["proposer: %s" % kind], group.members)
+
+    field = exact_field(SurfaceConcept(key_label, "", "na"), contract)
+    if field is None:
+        return _refuse_implicit(graph, key_label, markers, confidence,
+                                ["no contract field named %s" % key_label], group.members)
+
+    o1 = siblings_isomorphic(implicit.evidence, group)
+    o2 = resolve_group(implicit.reference, labels)
+
+    # O2's evidence is written FIRST, and only when O2 succeeded (§ 5.4, § 10 item 5).
+    if o2 is not None:
+        for cap_iri, label, _table in group.members:
+            graph.add((URIRef(cap_iri), ETKL.referenceMatch, URIRef(o2[label])))
+
+    reasons = []
+    if not o1:
+        reasons.append(
+            "O1: the %d caption(s) at position %s do not head schema-isomorphic sub-tables "
+            "(siblings_isomorphic refuses fewer than two members, a member with no leaf "
+            "headers, or unequal leaf-header multisets)" % (len(labels), group.position))
+    if o2 is None:
+        unmatched = [lab for lab in labels if not implicit.reference.port_rows(lab)]
+        reasons.append(
+            "O2: the pinned UN/LOCODE reference (sha256 %s) does not resolve %r to exactly one "
+            "sibling country with exactly one port-function row per member; members with no "
+            "port-function row at all: %r" % (implicit.reference.sha256, labels, unmatched))
+    if reasons:
+        return _refuse_implicit(graph, key_label, markers, confidence, reasons, group.members)
+
+    gns = _emit_reference_promotion(
+        graph, key_label, markers, field, kind, confidence,
+        "The group's %d captions head schema-isomorphic sub-tables (O1) and each resolves to "
+        "exactly one port row of one sibling country in the pinned UN/LOCODE reference (O2, "
+        "sha256 %s). The kind %s was proposed (%s); the proposal opened the door, O1 and O2 "
+        "admitted." % (len(labels), implicit.reference.sha256, kind, why),
+        group.members, o2, implicit.reference.sha256)
+    values = tuple((label, o2[label]) for _cap, label, _table in group.members)
+    return KeyNameResolution("asserted", key_label, "reference-disposed", 0, field, gns, values)
 
 
 def resolve_split_key_name(markers, contract: Contract, terms: Graph, proposer, graph: Graph,
-                           context: str = "") -> KeyNameResolution:
+                           context: str = "", *,
+                           implicit: ImplicitInputs | None = None) -> KeyNameResolution:
     """Implements spec §4.3's three-arm naming cascade (see module docstring for full
-    disposal semantics and the per-value / clean-marker-set boundaries)."""
+    disposal semantics and the per-value / clean-marker-set boundaries).
+
+    `implicit` (spec 2026-11-30-implicit-entity-resolver § 5.4): when given, and arm 1 abstains
+    and NO contract field admits the markers, the implicit-entity arm replaces arm 3 —
+    `_resolve_implicit`. With `implicit=None`, or with >= 1 admitting field, behaviour is
+    exactly the three-arm cascade."""
     markers = list(markers)
 
     # --- Arm 1: AXIOM, explicit naming (no contract, no terms, no LLM needed) ---
@@ -251,6 +433,10 @@ def resolve_split_key_name(markers, contract: Contract, terms: Graph, proposer, 
               "membership decides the name outright; abstention is the branch this arm takes "
               "when `admitting` holds 0 or >= 2 fields and nothing but a proposer can narrow it")])
         return KeyNameResolution("asserted", name, "unique-admitting-field", 1, field, gn)
+
+    # --- Implicit-entity arm: 0 admitting AND the caller supplied a caption group ---
+    if not admitting and implicit is not None:
+        return _resolve_implicit(markers, contract, graph, implicit)
 
     # --- Arm 3: NEURAL, BAML scored proposal (0 or >=2 admitting) ---
     score = len(admitting)

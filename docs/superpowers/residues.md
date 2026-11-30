@@ -519,3 +519,10 @@ and R88 propagated wrong. The index tells you *whether* to read; the detail file
 | R348 | open | **`feed._shown_text` turns a missing `tab:cellText` into `"None"`**: pre-existing, and since loop A it reaches grid stub keys too. See [[R341]]. |
 | R349 | open | **MULTI_TABLE_AMBIGUOUS rests on a tuned constant (`_GUTTER_DOMINANCE = 2.0`)**, and its one real-input verdict, cbh p0 T1, is a framed single table the frame skip disposes; the next change is NEURAL. Does not block tab:01. See [[R74]]. |
 | R350 | open | **apple p0's three panels are not a stack** under the re-worded `tab:StackedGrids`: cut-in-headed sections with no intra-page `tab:continuesTable`. See [[R74]]. |
+| R351 | open | **The implicit-kind proposer has no web search and no band crop**: spec § 5.3 / § 11 Q1 allowed both, and `ProposeImplicitKind` takes labels and headers only. See [[R354]]. |
+| R352 | open | **The pinned UN/LOCODE source is a third-party mirror**: UNECE's endpoints refuse automated fetches and its `latest` cannot be pinned. See [[R353]]. |
+| R353 | open | **The UN/LOCODE licence is avoided, not answered**: fetched locally and never committed (§ 13), while the terms quoted say non-commercial, no derivative works. See [[R352]]. |
+| R354 | open | **K holds one real kind** (`SEAPORT`; `CANNOT_TELL` is the abstention), so the proposer is a binary gate and only seaports can be resolved. See [[R351]]. |
+| R355 | open | **The `urn:iladub:unlocode:` row-IRI scheme is ours and provisional**: UNECE publishes no IRIs, so nothing external names the rows we ground to. See [[R352]]. |
+| R356 | open | **Pass 2 promotes only the flagged group's caption-derived candidates**: a same-text candidate elsewhere (a cell reading `GERALDTON`) stays proposed, so "no label both grounded and unreviewed" holds on the fixture and CBH but not in general. |
+| R357 | open | **Cascade arms 1 and 2 can assert a NAME for a flagged caption group with no values**, so pass 2 promotes nothing; unreachable on today's corpus. See [[R356]]. |

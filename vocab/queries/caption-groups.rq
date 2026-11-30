@@ -1,0 +1,47 @@
+# caption-groups.rq — which section captions share one structural position (implicit-entity
+# resolver, task 3; spec 2026-11-30-implicit-entity-resolver-design.md § 5.1 as measured in § 12).
+#
+# GATE (CLAUDE.md §8): AXIOM, derivation form. A caption's position is read off facts already in
+# the compiled graph — tab:hasCaption, tab:SectionCaption, tab:captionRow, tab:captionText,
+# tab:inStack, tab:continuesTable. No geometry, no tuned constant, no numeric literal, no IRI
+# parsing.
+#
+# POSITION = (the table's tab:StackedGrids, else the head of its tab:continuesTable chain,
+# tab:captionRow n). Two captions are siblings when both halves are equal: that is the group.
+# The stack is preferred because R74 already decided which chain run is one stack on one page.
+#
+# OPEN WORLD, evidence-positive. A caption gets a position only from a link that is PRESENT: an
+# tab:inStack triple, or a chain head that some table tab:continuesTable's. A captioned table in
+# no stack and no chain has no position and yields no row — absence mints nothing. The one
+# closed-world guard, "the head continues nothing", is query-local and closes within the chain.
+#
+# SCOPED TO tab:SectionCaption, as feed._table_captions is: a plain tab:RegionCaption is reading
+# furniture (rowrole.emit_reading_evidence), never a section key.
+#
+# ORDER. Members are ordered by chain order: ?depth counts the tables the member reaches by
+# tab:continuesTable* (itself included), so the head is 1 and each continuation one more. F4
+# (chains never fork; see stacked-grids.rq) is what makes that order total within a position.
+# The caption IRI is a deterministic tie-break only; it carries no meaning.
+#
+# COST. Every path is evaluated with ?table already bound by tab:hasCaption, never with both ends
+# unbound (the quadratic term stacked-grids.rq measured and removed).
+PREFIX tab: <https://w3id.org/iladub/tab#>
+
+SELECT ?pos ?row ?cap ?text ?table (COUNT(DISTINCT ?anc) AS ?depth)
+WHERE {
+  ?table tab:hasCaption ?cap .
+  ?cap a tab:SectionCaption ;
+       tab:captionRow ?row ;
+       tab:captionText ?text .
+  OPTIONAL { ?table tab:inStack ?stack . }
+  OPTIONAL {
+    ?table tab:continuesTable* ?head .
+    FILTER EXISTS { ?continuation tab:continuesTable ?head . }
+    FILTER NOT EXISTS { ?head tab:continuesTable ?above . }
+  }
+  BIND (COALESCE(?stack, ?head) AS ?pos)
+  FILTER (BOUND(?pos))
+  ?table tab:continuesTable* ?anc .
+}
+GROUP BY ?pos ?row ?cap ?text ?table
+ORDER BY ?pos ?row ?depth ?cap

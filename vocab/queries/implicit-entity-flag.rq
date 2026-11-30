@@ -1,0 +1,31 @@
+# implicit-entity-flag.rq — the section captions whose pass-1 grounding QUARANTINED them because no
+# contract field's oracle could admit their value (implicit-entity resolver, task 6; spec
+# 2026-11-30-implicit-entity-resolver-design.md § 5.2 as measured in § 12). Run by
+# feed.ground_document over (this call's grounding output ∪ the compiled document graph); the
+# caller keeps a caption group only when EVERY member caption is returned here.
+#
+# GATE (CLAUDE.md §8): AXIOM, derivation form, OPEN WORLD and evidence-positive. A caption is
+# returned only when the quarantine verdict is PRESENT: a candidate with iladub:status
+# iladub:proposed whose accountable suggester is the no-admissible-field rule
+# (src/iladub/ground.py `_NO_ADMISSIBLE_FIELD_RULE`). Nothing is inferred from the absence of a
+# grounding triple, and there is no NOT EXISTS at all.
+#
+# THE JOIN IS ON THE CAPTION'S OWN IRI, never on the region's local name. A candidate's
+# iladub:fromRegion is urn:iladub:region:<local name>, and local names such as htable1-bandcap0
+# repeat across the pages of one document (spec § 12 JOIN-KEY TRAP; task 6 MEASURE 1). The link
+# read here, candidate prov:wasDerivedFrom caption, is the one ground_document mints from the
+# caption node the feed injected the concept from, so two pages' htable1-bandcap0 never meet.
+#
+# ?cand is returned too: pass 2 promotes exactly these pass-1 candidate nodes and mints none.
+PREFIX iladub: <https://w3id.org/iladub#>
+PREFIX prov:   <http://www.w3.org/ns/prov#>
+PREFIX tab:    <https://w3id.org/iladub/tab#>
+
+SELECT ?cap ?cand
+WHERE {
+  ?cand a iladub:CandidateConcept ;
+        iladub:status iladub:proposed ;
+        iladub:suggestedBy <urn:iladub:suggester/no-admissible-field-rule> ;
+        prov:wasDerivedFrom ?cap .
+  ?cap a tab:SectionCaption .
+}

@@ -322,8 +322,23 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # as a SET: `git ls-tree -r --name-only ca22a4c3` vs `git ls-files` after `git add`, `*.ttl`
     # (255 -> 256 tracked, minus the 2 carved); added = exactly that one file, removed = none. Not
     # carved out: every `syn:` term it names is declared in `synthetic.ttl`.
-    assert len(vocab_nodes) == len(artifact_files()) == 254
-    assert len(query_nodes) == len(query_files()) == 59
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver vocabulary): 254 -> 256 — the worked example
+    # `examples/reference-match-conformant.ttl` and its must-fail negative
+    # `tests/reference-match-literal-leak.ttl` (CLAUDE.md § Serialization). Measured as a SET after
+    # `git add`: added = exactly those two, removed = none. Not carved out: they name declared
+    # `etkl:`/`iladub:` terms only (`etkl:referenceMatch`, `iladub:refusedBecause`).
+    # RE-MEASURED 2026-11-30 (final-review fix wave, I2): the example's referenceMatch subject is
+    # now a `tab:SectionCaption` (with `tab:captionText`), the node the code writes it on. Both
+    # are declared in `tab.ttl`; the file population does not move.
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 3): the `.rq` population is **61** —
+    # `vocab/queries/caption-groups.rq` and `vocab/queries/leaf-headers.rq`. Measured as a SET
+    # against `64327595`'s `vocab/queries/*.rq`: added = exactly those two, removed = none. Every
+    # `tab:` term they name was already declared. The `.ttl` population does not move.
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 6): the `.rq` population is **62** —
+    # `vocab/queries/implicit-entity-flag.rq`. Measured as a SET against `a93b0fc4`: added =
+    # exactly that file, removed = none. Every term it names was already declared.
+    assert len(vocab_nodes) == len(artifact_files()) == 256
+    assert len(query_nodes) == len(query_files()) == 62
 
 
 def test_a_ttl_naming_an_undeclared_term_is_refused():

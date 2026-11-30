@@ -198,3 +198,10 @@ etkl:IgnoredBandShape a sh:NodeShape ;
     #  such a shape would fire on every escalated region in every compiled graph.
     sh:property [ sh:path ( iladub:fromRegion iladub:onPage ) ; sh:minCount 1 ;
         sh:message "An ignored band must reach a page through its source region (provenance to the page)." ] .
+
+#  A reference match points at a reference ROW, which is an IRI. Targets the subjects of
+#  etkl:referenceMatch because the property declares no domain to target by class.
+etkl:ReferenceMatchShape a sh:NodeShape ;
+    sh:targetSubjectsOf etkl:referenceMatch ;
+    sh:property [ sh:path etkl:referenceMatch ; sh:nodeKind sh:IRI ;
+        sh:message "An etkl:referenceMatch must point at a reference row IRI, never a literal." ] .

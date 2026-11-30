@@ -180,7 +180,15 @@ def test_the_population_is_every_tracked_ttl_outside_the_fixture_directory():
     # as a SET: `git ls-tree -r --name-only ca22a4c3` vs `git ls-files` after `git add`, `*.ttl`
     # (255 -> 256 tracked, minus the 2 carved); added = exactly that one file, removed = none. Not
     # carved out: every `syn:` term it names is declared in `synthetic.ttl`.
-    assert len(artifact_files()) == len(tracked) - len(carved) == 254
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver vocabulary): 254 -> 256 — the worked example
+    # `examples/reference-match-conformant.ttl` and its must-fail negative
+    # `tests/reference-match-literal-leak.ttl` (CLAUDE.md § Serialization). Measured as a SET after
+    # `git add`: added = exactly those two, removed = none. Not carved out: they name declared
+    # `etkl:`/`iladub:` terms only (`etkl:referenceMatch`, `iladub:refusedBecause`).
+    # RE-MEASURED 2026-11-30 (final-review fix wave, I2): the example's referenceMatch subject is
+    # now a `tab:SectionCaption` (with `tab:captionText`), the node the code writes it on. Both
+    # are declared in `tab.ttl`; the file population does not move.
+    assert len(artifact_files()) == len(tracked) - len(carved) == 256
 
 
 def test_each_file_gets_its_own_named_graph():

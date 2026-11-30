@@ -1,0 +1,26 @@
+@prefix etkl:   <https://w3id.org/iladub/etkl#> .
+@prefix iladub: <https://w3id.org/iladub#> .
+@prefix tab:    <https://w3id.org/iladub/tab#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:     <https://example.org/demo#> .
+
+#  A section caption resolved to a reference row: etkl:referenceMatch points the section-caption
+#  NODE (tab:SectionCaption) at the reference row IRI (an IRI, never a literal) — the triple
+#  src/iladub/splitkey.py `_resolve_implicit` writes for each member of a group O2 resolved.
+#  A caption group the resolver could not ground stays one quarantined CandidateConcept, derived
+#  from its captions, and carries iladub:refusedBecause (language-tagged literals allowed — its
+#  range is deliberately open).
+
+ex:caption-geraldton a tab:SectionCaption ;
+    tab:captionText "GERALDTON" ;
+    etkl:referenceMatch <urn:iladub:unlocode:AUGET> .
+
+ex:caption-unknown a tab:SectionCaption ;
+    tab:captionText "XYZZY" .
+
+ex:group-unknown a iladub:CandidateConcept ;
+    rdfs:label "XYZZY" ;
+    prov:wasDerivedFrom ex:caption-unknown ;
+    iladub:refusedBecause "no reference row matches the caption"@en .

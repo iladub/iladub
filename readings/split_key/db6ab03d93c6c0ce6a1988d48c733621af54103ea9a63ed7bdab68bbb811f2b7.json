@@ -1,0 +1,5 @@
+{
+ "confidence": 0.95,
+ "kind": "CANNOT_TELL",
+ "rationale": "This is a notice about berth availability/operational status at a seaport, not a seaport name itself."
+}

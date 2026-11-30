@@ -32,7 +32,7 @@ import pytest
 
 from pathlib import Path
 
-from rdflib import RDF, Graph, Namespace
+from rdflib import RDF, Graph, Namespace, URIRef
 
 REPO = Path(__file__).resolve().parent.parent
 CBH = REPO / "corpus" / "ag-trade" / "cbh-stem-2026-08-03.pdf"
@@ -250,3 +250,213 @@ def test_cbh_cascade_resolves_port(cbh_document, cbh_grounded):
     assert len(promotions) == 1
     assert cascade_graph.value(grounded_nodes[0], ILADUB.wasPromotedBy) is not None
     assert cascade_graph.value(grounded_nodes[0], ILADUB.groundsTo) == CBHNS.port
+
+
+# --- (d) the implicit-entity resolver on the real document (spec 2026-11-30 § 6, § 11–§ 14) ---
+#
+# The reference is the locally fetched UN/LOCODE snapshot (`scripts/fetch_unlocode.py`; § 13:
+# fetched, never committed, never in CI), so these tests skip when it is absent as well as when
+# the corpus is. The kind proposer is the RECORDED one with no live reader: a replay never calls
+# a model, and an unrecorded question degrades to CANNOT_TELL (`implicitkey_reader`), which
+# `test_cbh_every_kind_question_is_recorded` refuses to let happen silently.
+#
+# Figures pinned below were MEASURED (task-7 report): on `main` @ be299da7 the scheme-supplied
+# grounding is 183 grounded / 749 proposed, and the scheme-stripped one 138 / 794 (abstaining
+# grounding proposer, `validate_shapes=True`). With the reference the stripped grounding is
+# 187 / 745: the 49 section-prefixed records' captions are promoted, 11 + 17 + 15 + 6.
+
+UNLOCODE = REPO / "reference" / "unlocode" / "code-list.csv"
+needs_unlocode = pytest.mark.skipif(
+    not UNLOCODE.is_file(), reason="UN/LOCODE reference not fetched (scripts/fetch_unlocode.py)")
+
+ETKLNS = Namespace("https://w3id.org/iladub/etkl#")
+DECNS = Namespace("https://w3id.org/iladub/dec#")
+PROVNS = Namespace("http://www.w3.org/ns/prov#")
+CBH_ROWS = {"GERALDTON": "urn:iladub:unlocode:AUGET", "KWINANA": "urn:iladub:unlocode:AUKWI",
+            "ALBANY": "urn:iladub:unlocode:AUALH", "ESPERANCE": "urn:iladub:unlocode:AUEPR"}
+
+
+class _AskedLog:
+    """Wraps the recorded proposer and remembers every question key it was asked."""
+    def __init__(self, inner):
+        self.inner, self.keys = inner, []
+
+    def propose_kind(self, labels, headers):
+        from iladub.implicitkey_reader import question_key
+        self.keys.append(question_key(labels, headers))
+        return self.inner.propose_kind(labels, headers)
+
+
+def _ground_implicit(doc_graph, tmp_path, *, stripped, reference):
+    """Ground CBH under the § 11 Q4 strip (only `cbh:f-port etkl:admissibleScheme` and the
+    `cbh:scheme-port` members removed) or the demo trio as shipped, through the membrane."""
+    from rdflib.namespace import SKOS
+    from iladub.feed import ground_document
+    from iladub.ground import load_contract
+    from iladub.implicitkey_reader import RecordedImplicitKindProposer
+    from iladub.propose_ground import FakeGroundingProposer, GroundingProposal
+    from iladub.unlocode import SeaportReference
+
+    cg = Graph().parse(CONTRACT, format="turtle")
+    terms = Graph().parse(TERMS, format="turtle")
+    if stripped:
+        assert (CBHNS["f-port"], ETKLNS.admissibleScheme, CBHNS["scheme-port"]) in cg
+        cg.remove((CBHNS["f-port"], ETKLNS.admissibleScheme, None))
+        for c in list(terms.subjects(SKOS.inScheme, CBHNS["scheme-port"])):
+            terms.remove((c, None, None))
+    p = tmp_path / "contract.ttl"
+    cg.serialize(p, format="turtle")
+    abstain = FakeGroundingProposer(GroundingProposal(
+        None, str(CBHNS) + "x", 0.1, "n/a", "urn:iladub:suggester/fake"))
+    asked = _AskedLog(RecordedImplicitKindProposer(live=None))
+    kw = {}
+    if reference:
+        kw = {"reference": SeaportReference.load(UNLOCODE), "kind_proposer": asked}
+    g = Graph()
+    result = ground_document(doc_graph, load_contract(str(p)), abstain, terms,
+                             Graph().parse(SHAPES, format="turtle"), g,
+                             validate_shapes=True, **kw)      # the membrane must conform
+    return result, g, asked
+
+
+@pytest.fixture(scope="module")
+def cbh_implicit(cbh_document, tmp_path_factory):
+    """F1 real: scheme stripped, reference supplied — and the same strip without it."""
+    if not UNLOCODE.is_file():
+        pytest.skip("UN/LOCODE reference not fetched (scripts/fetch_unlocode.py)")
+    tmp = tmp_path_factory.mktemp("cbh-implicit")
+    return (_ground_implicit(cbh_document.graph, tmp, stripped=True, reference=True),
+            _ground_implicit(cbh_document.graph, tmp, stripped=True, reference=False))
+
+
+@needs_cbh
+@needs_unlocode
+def test_cbh_f1_real_port_captions_ground_to_unlocode(cbh_document, cbh_implicit):
+    """F1 on the real document (spec § 6, § 11 Q4, § 14): with the port scheme gone and the
+    reference supplied, the four row-0 captions carry their UN/LOCODE rows as `etkl:referenceMatch`
+    (ALBANY through the sibling country, not its US row), and each of the 49 section-prefixed
+    records' caption candidates is promoted to its section's row under a decision that is
+    `dec:partOf` the group's — 11 + 17 + 15 + 6 — while the membrane conforms."""
+    from collections import Counter
+    from iladub.feed import _record_uri, table_records
+
+    (res, g, _asked), (res0, _g0, _a0) = cbh_implicit
+    print(f"\nF1 real: stripped {res0} -> with reference {res}")
+    matches = {str(s): str(o) for s, _, o in g.triples((None, ETKLNS.referenceMatch, None))}
+    caps = {s for s, _, _ in g.triples((None, ETKLNS.referenceMatch, None))}
+    assert len(caps) == 4, matches
+    assert sorted(str(o) for _, _, o in g.triples((None, ETKLNS.referenceMatch, None))) \
+        == sorted(CBH_ROWS.values())
+    for cap in caps:
+        assert str(cap).endswith("-bandcap0"), cap              # the row-0 captions only
+
+    # per-record promotions: GNs whose PD is part of a larger (group) decision
+    per_record = Counter(str(g.value(gn, ILADUB.groundsTo))
+                         for gn in g.subjects(RDF.type, ILADUB.GroundedNode)
+                         if (g.value(gn, ILADUB.wasPromotedBy), DECNS.partOf, None) in g)
+    assert per_record == Counter({CBH_ROWS["GERALDTON"]: 11, CBH_ROWS["KWINANA"]: 17,
+                                  CBH_ROWS["ALBANY"]: 15, CBH_ROWS["ESPERANCE"]: 6}), per_record
+    sectioned = [r for r in table_records(cbh_document.graph) if " > " in r.row_id]
+    assert len(sectioned) == sum(per_record.values()) == 49
+    for r in sectioned:                                  # each record carries its own port
+        assert [str(p) for p in g.objects(_record_uri(r.row_id), CBHNS.port)] \
+            == [r.row_id.split(" > ")[0]], r.row_id
+    assert (res.grounded - res0.grounded, res0.proposed - res.proposed) == (49, 49)
+    assert (res.grounded, res.proposed) == (187, 745)
+
+
+@needs_cbh
+@needs_unlocode
+def test_cbh_row1_notices_stay_proposed(cbh_document, cbh_implicit):
+    """The captionRow-1 notice group heads the same four isomorphic sub-tables, so O1 admits it
+    (spec § 12); it is refused by the proposer's CANNOT_TELL (recorded) or by O2, never admitted.
+    So is every other notice group. No notice text is reviewed by any decision, and no
+    `etkl:referenceMatch` lands on a caption below row 0."""
+    (res, g, _asked), _ = cbh_implicit
+    refused = {str(g.value(cc, ILADUB.surfaceText)): [str(w) for w in g.objects(cc, ILADUB.refusedBecause)]
+               for cc in set(g.subjects(ILADUB.refusedBecause, None))}
+    print(f"\nrefused caption groups: {len(refused)}")
+    for text, why in sorted(refused.items()):
+        print(f"  {text[:60]!r} <- {why}")
+    assert refused
+    assert not any(lab in text for text in refused for lab in CBH_ROWS)
+    for why in refused.values():
+        assert why and all(w.startswith("proposer:") or w.startswith("O2") for w in why), why
+    row1 = [t for t in refused if t.startswith("BERTH MAY BE UNAVAILABLE 2000HRS 04TH AUG")]
+    assert len(row1) == 1 and "PORT MAINTENANCE SHUTDOWN AM 01ST SEPT" in row1[0], refused
+
+    # PROVENANCE TO THE PAGE (final review I3): the refusal is reached FROM THE CAPTIONS, through
+    # the group candidate's prov:wasDerivedFrom, never by matching its surface text. The row-1
+    # group is the one at the port group's own position, one caption row down.
+    from iladub.etkl.captiongroup import caption_groups
+    groups = caption_groups(cbh_document.graph)
+    (ports,) = [gr for gr in groups if sorted(m[1] for m in gr.members) == sorted(CBH_ROWS)]
+    (notice_row,) = [gr for gr in groups if gr.position == (ports.position[0], 1)]
+    notice_caps = {URIRef(cap) for cap, _l, _t in notice_row.members}
+    reached = {cc for cap in notice_caps for cc in g.subjects(PROVNS.wasDerivedFrom, cap)
+               if (cc, ILADUB.refusedBecause, None) in g}
+    assert len(reached) == 1, reached
+    (cc,) = reached
+    assert set(g.objects(cc, PROVNS.wasDerivedFrom)) == notice_caps
+    assert all(str(w).startswith(("proposer:", "O2")) for w in g.objects(cc, ILADUB.refusedBecause))
+    # And every refusal names its whole caption group, so none is reachable only by its text.
+    member_sets = [{URIRef(c) for c, _l, _t in gr.members} for gr in groups]
+    for cc in set(g.subjects(ILADUB.refusedBecause, None)):
+        assert set(g.objects(cc, PROVNS.wasDerivedFrom)) in member_sets, cc
+
+    notices = [c for c in g.subjects(RDF.type, ILADUB.CandidateConcept)
+               if any(k in str(g.value(c, ILADUB.surfaceText)) for k in ("BERTH", "MAINTENANCE"))]
+    assert notices
+    for c in notices:
+        assert not set(g.subjects(ILADUB.reviews, c)), c
+    for s, _, _ in g.triples((None, ETKLNS.referenceMatch, None)):
+        assert str(s).endswith("-bandcap0"), s
+
+
+@needs_cbh
+@needs_unlocode
+def test_cbh_every_kind_question_is_recorded(cbh_implicit):
+    """A replay must find every question the CBH compile asks, or it silently degrades to
+    CANNOT_TELL. The five keys asked are exactly the five recorded under `readings/split_key/`,
+    and the port group's recorded kind is SEAPORT."""
+    from iladub.implicitkey_reader import READINGS_DIR, RecordedImplicitKindProposer, question_key
+
+    (_res, _g, asked), _ = cbh_implicit
+    print(f"\nasked {len(asked.keys)} kind question(s): {asked.keys}")
+    assert len(asked.keys) == len(set(asked.keys)) == 5
+    missing = [k for k in asked.keys if not (READINGS_DIR / f"{k}.json").is_file()]
+    assert not missing, missing
+    headers = ("+/- %", "Client", "Commodity", "Date Loading", "Date Nom", "Date Nominated",
+               "ETA", "ETA Time", "ETC", "ETC Time", "ETD", "ETD Time", "Loading Status",
+               "Other Port/s", "Time Loading", "Time Nom", "Time Nominated", "VNA #",
+               "Vessel Name", "Volume")
+    ports = ["GERALDTON", "KWINANA", "ALBANY", "ESPERANCE"]
+    assert question_key(ports, headers) in asked.keys
+    kind, _conf, _why = RecordedImplicitKindProposer(live=None).propose_kind(ports, headers)
+    assert kind == "SEAPORT"
+
+
+@needs_cbh
+@needs_unlocode
+def test_cbh_f5_real_scheme_supplied_is_untouched(cbh_document, cbh_grounded, tmp_path):
+    """F5 on the real document: with the demo port scheme supplied, the reference changes
+    nothing that grounds. The port captions ground through `scheme_member` in pass 1, so no
+    port group is flagged; 0 `etkl:referenceMatch`; the tally is the one measured on `main`
+    @ be299da7 (183 / 749) and equals this module's no-reference grounding."""
+    from iladub.feed import _record_uri, table_records
+
+    res, g, asked = _ground_implicit(cbh_document.graph, tmp_path, stripped=False, reference=True)
+    _c, _t, _s, res_none, _g = cbh_grounded
+    print(f"\nF5 real: scheme+reference {res}; scheme only {res_none}; asked {len(asked.keys)}")
+    # closed under replay: every kind question this grounding asks has a recorded reading, so the
+    # result is the recorded proposer's, never a silent CANNOT_TELL from a missing key
+    from iladub.implicitkey_reader import READINGS_DIR
+    assert asked.keys
+    missing = [k for k in asked.keys if not (READINGS_DIR / f"{k}.json").is_file()]
+    assert not missing, missing
+    assert not list(g.triples((None, ETKLNS.referenceMatch, None)))
+    assert (res.grounded, res.proposed) == (res_none.grounded, res_none.proposed) == (183, 749)
+    for r in table_records(cbh_document.graph):
+        if " > " in r.row_id:
+            assert [str(p) for p in g.objects(_record_uri(r.row_id), CBHNS.port)] \
+                == [r.row_id.split(" > ")[0]], r.row_id

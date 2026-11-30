@@ -1,0 +1,5 @@
+{
+ "confidence": 0.15,
+ "kind": "CANNOT_TELL",
+ "rationale": "The label describes a port maintenance shutdown event rather than identifying a specific seaport by name, making it impossible to definitively classify as a seaport."
+}
