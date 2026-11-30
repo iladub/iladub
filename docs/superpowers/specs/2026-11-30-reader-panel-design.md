@@ -313,3 +313,57 @@ and the page joins **only if that is a complete one-to-one matching**. Otherwise
 panel, recorded as such (not as agreement). There is no tolerance and no tuned constant; the
 completeness requirement is the oracle. Exact equality is the special case (fed p0). Measured
 against this rule: complete on all four 06 pages (§ 11, 15,869 glyphs).
+
+### 11.2 camelot's cell assignment is recoverable exactly (measured 2026-11-30)
+
+Re-applying camelot's own `utils.get_table_index` to each table's `textlines` (in camelot's
+reading order) reproduces `table.df` exactly. Across all 7 stream tables on the four 06 pages,
+**0 cells differ**, and no textline was placed in more than one cell. `table.textlines` is
+page-wide, shared across tables: lines outside a table return (-1, -1). So "camelot cell c' covers
+glyph g" = g is an `LTChar` of a textline camelot places in c'. That is the reader's own rule.
+
+## 12. M2 and the § 10 items 1–2 measured (2026-11-30)
+
+### 12.1 M2, licences (subagent-measured in the scratch venv; dist-info METADATA + bundled LICENSE files)
+
+- **pdfplumber 0.11.10:** the whole closure is MIT/BSD/Apache (pdfminer.six, pypdfium2 + its
+  bundled PDFium licences, Pillow, charset-normalizer, cryptography, cffi, pycparser). No copyleft,
+  nothing undeclared.
+- **camelot-py 2.2.0 (MIT), playa-pdf 1.1.0 (MIT):** Ghostscript is never loaded by stream. But
+  `camelot/core.py:18` imports `cv2` at top level, so `import camelot` loads
+  **opencv-python-headless 5.1.0.95** (Apache-2.0), whose wheel **bundles FFmpeg under LGPL**
+  (`LICENSE-3RD-PARTY.txt`; `cv2/.dylibs/` holds libavcodec/libavformat/…, dynamically linked per
+  `otool -L`). Stream never calls cv2. numpy's libgfortran carries the GCC runtime exception.
+
+**Owner ruling (2026-11-30, via AskUserQuestion): accept LGPL with dynamic linking.**
+camelot-stream stays in the optional `panel` extra. The licence rule is amended from "no copyleft"
+to: **no AGPL/GPL anywhere in the closure; LGPL allowed only when dynamically linked, unmodified,
+never vendored, and in an optional extra.** The code stays Apache-2.0. § 3 and § 9 M2 are to be
+amended accordingly.
+
+### 12.2 § 10 items 1–2: how asserted cells are addressed (subagent-measured; citations are its, not re-measured here)
+
+- **No asserted cell keeps its member words or chars**, in the graph or in Python past emission.
+  The 2-D centre-in-bbox rule (`rowzero.py:89`) feeds only transient `tab:cellGlyphFont`
+  evidence. Asserted cells use a **1-D x-centre rule**: `column_of((w.x0+w.x1)/2, b)`
+  (`regions.py:58-71`, `cells.py:196-198`, `holon.py:816`). DataGrids re-place ink runs by run
+  centre in `_place_for_emit` (`datagrid.py:854-872`), keeping `(text, x0, x1)` only. `Word`
+  (`geometry.py:25-31`) keeps no chars.
+- **Every asserted cell carries `tab:hasBBox`** (`holon.py:124`, `:829-835`; `datagrid.py:777-783`),
+  and `prov:wasDerivedFrom #p{page}-{int(x0)}-{int(top)}`.
+- **Same column / same row is answerable from asserted triples alone:** a shared `tab:atColumn`
+  IRI and a shared `tab:atRow` IRI, on both paths. The precedents are `denormalization.py:235-236`
+  and `recipe.py:81-82`. Holon tables: `tab:LeafColumn`/`tab:LeafRow`, with no ordinal triple.
+  DataGrids: `tab:GridColumn` (`tab:colIndex`, asserted here despite `tab.ttl:46-47`; see
+  `tab.ttl:96-103`) and `tab:LeafRow` (`tab:rowIndex`).
+- **The hook seam is NOT `region_unshown`'s.** That call (`compile.py:652`, in `page_bands`,
+  `:469`) runs before any table or graph exists, is gated by `baml_reader_available()` (`:617`),
+  and `page_bands` runs 2–3 times per document (`:1224` comment). The panel needs a
+  post-emission seam over the asserted graph. Still to MEASURE.
+
+**Consequence for § 10 item 1 (a proposition for the fold):** the join's iladub side cannot be
+"iladub's own glyph assignment", because none is stored. A glyph → asserted-cell mapping must be
+derived from an asserted cell's `tab:hasBBox` plus the shipped 1-D x-centre rule, which is a
+re-derivation of iladub's reading. Whether that is exact, i.e. whether it reproduces each asserted
+cell's `tab:cellText`, is a **new MEASURE (M7)**, analogous to § 11.2's 0-mismatch check for
+camelot.
