@@ -92,7 +92,21 @@ so it is handed off. Part 5 is graded per action.
     records the attestation for each document. The exports are byte-identical to the drafts:
     GrainCorp in full (461), CBH table-1 only (157). CBH tables 2-6 (565) rest on the owner's
     statement, and no review log arrived. Copies are in `05-ag-truth/owner-exports/`.
-  - **The rerun is unblocked.** Read camelot's score as agreement with the draft, not as
+  - **RERUN DONE 2026-11-30, at the owner's request in this session** (override logged).
+    Report: `internal/briefs/2026-11-29-jepa-deep-read/06-spike-rerun/REPORT.md`. **Measured:**
+    - Common-mode wrong placements among PARSER arms, header-anchored: **0 on all 4 documents**.
+      Value-anchored graincorp shows 73, all of them row-occurrence shifts from lost Port labels
+      (inferred cause).
+    - Header-anchored falsification passes on cbh (HCOL 20) and graincorp (HCOL 72); the
+      value-anchored scorer is blind to both.
+    - Real header-role errors that the value-anchored scorer misses: camelot-stream cbh 8,
+      marker graincorp 41, fed marker 9.
+    - Port bands: only docling carries them into the header path (4/32 band×arm); the rest are
+      unspanned, stray, or vanished.
+    - LLM reshape run-to-run variance: up to 132 cells (marker→graincorp); docling→cbh hit
+      max_tokens.
+    - Majority vote never beat the best single arm by more than 1 cell.
+  - **The rerun was unblocked.** Read camelot's score as agreement with the draft, not as
     independent evidence: camelot agreed with the draft on every cell before the review.
 
 - **5f. Owner's capability ruling (2026-11-30, in conversation; recorded only here and in memory).**
