@@ -75,6 +75,20 @@ so it is handed off. Part 5 is graded per action.
     **The open question survives:** role-error independence needs harder tables than these two
     pages, and a header-path check that is not anchored by values.
 
+- **5e. Ag-trade truth + spike rerun (owner, 2026-11-30). ASSERTED, mechanical, once the owner
+  has checked the drafts.** The owner chose a drafted truth they check cell by cell, plus
+  cbh-stem and graincorp-stem.
+  - Drafts and review pages, one page per document, are being built into
+    `internal/briefs/2026-11-29-jepa-deep-read/05-ag-truth/<stem>/review.html` (README alongside).
+  - The owner checks every cell, and the export refuses while any cell is unchecked.
+  - Then rerun every arm in `04-parser-spike-files/scripts/` on all four documents, with BOTH scorers:
+    `score.py` (value-anchored) and `header_check.py` (header-anchored; falsified on a planted fed
+    column swap: 128 CORRECT vs H_COL_ERROR 56, see the `04-parser-spike.md` addendum).
+  - The truth stays in `internal/`. Promoting it to `tests/ground-truth/` changes the corpus
+    baseline (regenerate + its own PR) and is the owner's call.
+  - The arms' venvs were in the scratchpad and may be gone. Reinstall from `04-parser-spike.md`
+    (versions listed there).
+
 ## 1. Goal
 The owner's three asks, verbatim in substance: (1) read the paper in detail, all of it; (2) consider
 document understanding as vision plus experience, the eyes moving over the page as a sequence of
