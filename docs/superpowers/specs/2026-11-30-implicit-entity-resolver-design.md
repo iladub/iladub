@@ -273,3 +273,82 @@ the full capability, but it needs a rule for what a discovered key may ground to
 and the UN/LOCODE licence check, then write the plan in a fresh session. If CBH's port sections are
 not schema-isomorphic, O1 as written fails F1, and this design returns to the owner before any
 plan.
+
+## 12. The § 11 MEASURE items, run (2026-11-30, `main` @ be299da7)
+
+Measured on one compile of `corpus/ag-trade/cbh-stem-2026-08-03.pdf` (16,159 triples, matching the
+R74 figure), using throwaway scripts in the session scratchpad. They are not committed.
+
+**§ 5.1: how "same structural position" is stated.** Three facts in the graph, and no grouping by
+`_table_captions` is needed:
+- the four port tables `r2#htable{1,3,5,7}` form one `tab:continuesTable` chain
+  (3→1, 5→3, 7→5) and are the four members of one `tab:StackedGrids` (`r2#htable1-stack`, via
+  `tab:inStack`);
+- each caption hangs off its table through `tab:hasCaption` and carries `tab:captionRow`;
+- the port names are exactly the captions at `tab:captionRow 0` (GERALDTON, KWINANA, ALBANY,
+  ESPERANCE).
+
+The **position** is therefore (`tab:inStack` or chain, `tab:captionRow` n). This is the value
+`feed.table_records` already uses as the identity prefix.
+
+**§ 5.2: the quarantine triple EXISTS.** Grounding was run with the demo contract but with
+`cbh:scheme-port` and its members removed from the terms:
+- 0 `cbh:port`, 134 grounded, 798 proposed;
+- 11 `iladub:CandidateConcept`s carry the text GERALDTON, one per record of that section;
+- each one has `iladub:status iladub:proposed`, `iladub:suggestedBy
+  <urn:iladub:suggester/no-admissible-field-rule>` (`src/iladub/ground.py:33`),
+  `iladub:suggestedAnchor gist:Category` and `iladub:fromRegion <urn:iladub:region:htable1-bandcap0>`.
+
+So the flag can be evidence-positive on `iladub:status iladub:proposed` plus that suggester.
+**JOIN-KEY TRAP:** `fromRegion` is `urn:iladub:region:<local name>`, not the caption's IRI
+(`…/p0/r2#htable1-bandcap0`). The flag query joins on the local name, or a minted link is added.
+Measure which approach is right before writing the query.
+
+**§ 5.4 O1 on CBH: SATISFIED, and not vacuously.**
+- All four tables have 20 leaf columns, each with exactly one header level
+  (`tab:hasHeaderNode` → `tab:coversColumn`, `tab:headerLevel 0`, `tab:hasLabel` → `tab:cellText`).
+- The four header paths are identical, column for column (VNA # … Time Loading).
+- The headers are four separate reads of the page, not copies. For example, `-hl0` "Time Nom" sits at
+  y0 = 105.44, 241.55, 434.29 and 602.56.
+- **Seam:** the graph carries no `tab:colIndex` (0 occurrences). "Same order" is only recoverable
+  from the `-cN` IRI suffix, which is a stored label. O1 must compare paths as a set, or use an
+  emitted ordinal. Decide this in the plan.
+
+**FINDING, which reopens § 10 item 3 and F2.**
+- The notice strips sit at `tab:captionRow 1..4`, and **row 1 exists on all four tables**
+  (BERTH MAY BE UNAVAILABLE…, PORT MAINTENANCE … SEPT, BERTH UNAVAILABLE … SEABED,
+  PORT MAINTENANCE … AUG). That row-1 group heads the *same* four isomorphic sub-tables, so **O1 as
+  written ADMITS it.** The claim in § 10 item 3, that "notices are filtered by O1's structure", is
+  false on CBH.
+- What refuses that group is O2 (and probably the proposer's `cannot_tell`). That still respects
+  "no single check admits", but it means O1 and O2 are not independent refusers on the one specimen
+  we have.
+- For the same reason, **F2 as written cannot be satisfied.** A company name planted as a fifth
+  caption over an isomorphic sub-table passes O1. O1 can refuse a plant only if the plant's
+  sub-table differs. This is the rule-5 class of contradiction (a test whose setup the design
+  cannot produce). Either F2 changes ("O2 refuses"), or O1 gains a discriminator that is not
+  geometric. Both are the owner's call.
+
+**§ 10 item 6: no reason property exists.** `vocab/ontology/iladub.ttl` declares `status`,
+`surfaceText`, `suggestedAnchor`, `suggestedBy`, `confidence`, `fromRegion`, `onPage`, `reviews`,
+`wasPromotedBy`, `groundsTo` and `extractor`, and nothing for a refusal reason. Adding one in
+`iladub:` stands as decided.
+
+**§ 5.5: record ids do not change.** `feed.table_records(graph)` (`src/iladub/feed.py:612`) takes
+only the compiled graph. The terms and the contract never reach it. 57 records, 49
+section-prefixed, with or without the port scheme. Doc impact on ids: none.
+
+**UN/LOCODE licence: UNRESOLVED, leaning towards forbidden.**
+- UNECE's own pages returned HTTP 403 to automated fetches, so nothing was read at source.
+- The `datasets/un-locode` mirror calls the data's licence "unclear":
+  - it quotes `unlocode.unece.org/terms` granting use "for the User's personal, non-commercial use,
+    without any right to resell or redistribute them or to compile or create derivative works
+    therefrom";
+  - the only permissive line it found is a site footer saying "All UN/CEFACT standards are free to
+    use under CC By 4.0", which may not cover the code list;
+  - its own ODC-PDDL covers only the maintainers' scripts.
+- Per § 11, this goes back to the owner **before any plan**. The AU rows (GERALDTON etc.) were not
+  obtained either.
+
+**Next action, PROPOSED.** The owner rules (a) on the licence, and (b) on O1's discriminator / F2.
+After that, the plan.
