@@ -367,3 +367,39 @@ derived from an asserted cell's `tab:hasBBox` plus the shipped 1-D x-centre rule
 re-derivation of iladub's reading. Whether that is exact, i.e. whether it reproduces each asserted
 cell's `tab:cellText`, is a **new MEASURE (M7)**, analogous to § 11.2's 0-mismatch check for
 camelot.
+
+## 13. M7 measured (2026-11-30): re-deriving cell glyphs from `tab:hasBBox` is NOT exact on 2 of 4 pages
+
+For each asserted cell with a `tab:hasBBox` on the page (`compile_document`, then
+`rep.graph`), the re-derived glyphs are the page's non-whitespace pdfplumber chars whose centre lies
+in the bbox (closed). They are compared with `tab:cellText` (or `tab:unshownText` when the cell was
+emptied), whitespace stripped, both in reading order and as a multiset. Script: scratchpad `m7.py`
+(not committed).
+
+| page | cells | exact | mismatch | glyphs in >1 cell |
+|---|---|---|---|---|
+| apple p2 | 90 | 84 | 6 | 0 |
+| fed p0 | 205 | 205 | 0 | 0 |
+| cbh-stem p0 | 878 | 878 | 0 | 0 |
+| graincorp-stem p0 | 637 | 603 | 34 | 12 |
+
+Each mismatch class has one cause, and neither is the x-centre rule:
+
+1. **apple, 6 DataGrid cells: the bbox covers a glyph the text omits.** Each is `$NN,NNN` re-derived
+   against `NN,NNN`. `datagrid.absorb_unit_markers` (`datagrid.py:160-163`) folds a lone currency
+   glyph into its neighbour's run as `Run(r.x0, nxt.x1, nxt.text)`: the extent keeps the `$`, the
+   text drops it. On this path the `$` is carried by no triple that was checked here.
+2. **graincorp, 34 cells: a wrong `tab:onPage`.** All are hierarchical-header `LabelCell`s
+   (`holon.py:765-780`, `-hl{idx}`), 17 on page 1 and 17 on page 2, each carrying `tab:onPage 0`.
+   Read on their real page, the same bboxes give the right text (checked on three: `Port`,
+   `DateofGrainLoadingCommencement`, `Total`, on pages 1 and 2). Read on page 0, they give `''` or
+   `SHIPPFriday,`. Cause, from reading, not measured by falsification: `Word.page` defaults to 0
+   (`geometry.py:31`), and two constructors build `Word`s without passing it (`geometry.py:357`,
+   `:498`). `cells._cell_from` (`cells.py:101`) falls back to its `page` argument only when the
+   attribute is absent, so the 0 default always wins. The 12 multiply-claimed glyphs on graincorp
+   p0 are presumably these wrong-page cells landing on page-0 ink. That is unmeasured.
+
+**Consequence.** M7 holds only where neither cause applies. Cause 2 is a provenance-to-the-page
+defect (CLAUDE.md core principle 6) that exists apart from the panel. Cause 1 is a carriage question
+about the absorbed unit marker. Per the handoff, both go to the owner before any fold. No tolerance
+was added.
