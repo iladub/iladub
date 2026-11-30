@@ -46,3 +46,34 @@ it. One PR carries the spec, the plan and the execution.
 - The plan was authored above the 50K originating floor (estimated 60–70K working tokens).
 - `baml_client/` is gitignored. In a worktree it must be regenerated or symlinked before any
   corpus run.
+
+---
+
+## Resume after Tasks 1–4 (2026-11-30, same day; handed off at ~135K working, executing floor 150K)
+
+### 5. Next action — ASSERTED (mechanical)
+In a fresh session, in the same worktree and branch, run superpowers:subagent-driven-development
+**from Task 5**. The SDD ledger is `.superpowers/sdd/2026-11-30-implicit-entity-resolver/progress.md`
+(gitignored; backup at the session scratchpad `sdd-backup/`). Read it first: it holds the rulings,
+the deferred minors and the briefs. If it is lost, `git log d0c4b449..HEAD` is the record: Tasks
+1–4 = 818e93f8, 64327595, f8771514, f48fba28, each reviewed clean.
+
+### 3. Decisions taken during execution (recorded in the ledger; restated here because it is gitignored)
+- `kind ImplicitKind?` is OPTIONAL on `ScoredKeyCandidate`, which keeps `ProposeSplitKeyName`'s parse contract.
+- O1 compares leaf labels as **multisets**, and a member with no leaf headers is refused.
+- `baml_client/` in the worktree is a **copy**, not a symlink, because Task 4 regenerates it
+  (`.venv/bin/baml-cli generate --from baml_src`).
+- The queries live in `vocab/queries/caption-groups.rq` and `vocab/queries/leaf-headers.rq`, and
+  the `.rq` population pins moved from 59 to 61.
+- For Task 6: on real CBH, `caption_groups` also returns groups of 1–2 members (caption rows 2–4),
+  and O1 refuses the singletons.
+- The reference CSV was fetched into `reference/unlocode/` by `scripts/fetch_unlocode.py`; its
+  sha256 is verified.
+- Mutation loops must set `PYTHONDONTWRITEBYTECODE=1`.
+
+### 4. Unverified
+- 14 Minor findings were deferred, and they are listed in the ledger for the final whole-branch
+  review to triage. The ones that matter most: the `unlocode.py` CSV split uses `splitlines()`;
+  the fetch overwrites a good file before checking the sha; `.gitignore` has an unanchored
+  `reference/`; and `BamlImplicitKindProposer` is untested against the generated client.
+- The live BAML path has never been called (that happens in Task 7 Step 1).
