@@ -271,3 +271,37 @@ PROPOSITIONS to be reconciled into §§ 5–6 in a fresh session. It does not ye
 - **Item 5: required for the baseline.** The panel runs whenever the `panel` extra is installed.
   `corpus_baseline.py` refuses to regenerate without it and records the reader versions in
   `inputs.json`. Compiles without the extra stay byte-identical to today (F5).
+
+## 11. M1 measured (2026-11-30): exact glyph identity FAILS for camelot, at float-ulp scale
+
+Measured in a scratch venv (camelot-py 2.2.0, the 06 spike's version; pdfplumber 0.11.10 and
+pdfminer.six 20260107, `.venv`'s versions). Glyph = (char, x0, y0, x1, y1) in PDF user space,
+whitespace excluded. camelot's glyphs are the `LTChar`s under each stream table's `textlines`.
+
+| page | pdfplumber glyphs | camelot glyphs | exact-equal | max \|diff\| of the rest | nearest same-char match unique? |
+|---|---|---|---|---|---|
+| apple p2 | 1,620 | 1,620 | 976 (60.25%) | 9.095e-13 pt | yes: 0 hit twice, 0 runner-up within 0.01 pt |
+| fed p0 | 1,917 | 1,917 | 1,917 (100%) | — | — |
+| cbh-stem p0 | 7,518 | 7,518 | 7,337 (97.59%) | 1.137e-13 pt | yes |
+| graincorp-stem p0 | 4,814 | 4,814 | 4,622 (96.01%) | 2.274e-13 pt | yes |
+
+**Findings, each a correction to §§ 5.2/9:**
+
+1. **camelot 2.x does not read through pdfminer.six.** It reads through **playa-pdf**
+   (`camelot/handlers.py:15`, `utils.py:28`; `Requires: … playa-pdf …`). § 5.2's premise that
+   "iladub, pdfplumber and camelot all read via pdfminer.six" is false for camelot. M2's licence
+   closure must include playa-pdf.
+2. **Exact float equality fails on 3 of 4 pages**, but every miss is under 1e-12 pt. That is
+   floating-point arithmetic order between two parsers, about ten orders of magnitude below glyph
+   spacing. The glyph sets are the same size on every page, and the nearest same-character glyph is
+   a **complete bijection** with no ambiguity.
+3. **camelot exposes no per-cell glyphs.** `Cell.text` is an appending string setter
+   (`parsers/base.py:199-241`). The assignment unit is the **textline**, placed by camelot's own
+   `utils.get_table_index`. Recovering "which cell covers glyph g" means re-applying camelot's own
+   rule to `table.textlines`, which is the reader's assignment, not ours. With `split_text=False`, a
+   textline spanning two columns lands whole in one cell.
+4. The pdfplumber reader reads `page.chars`, which are iladub's own glyphs (`geometry.py:48-55`),
+   so its glyph identity is 100% by construction. That is M4's independence concern, not M1's.
+
+Per § 9 and the handoff, **the loop stops here for the owner.** No tolerance was added. Script:
+scratchpad `m1.py`/`m1b.py` (not committed; the commands and table above are the record).
