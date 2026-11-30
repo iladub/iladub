@@ -370,3 +370,36 @@ After that, the plan.
 **Next action, PROPOSED.** Write the plan in a fresh session from § 5–§ 13. Its first measurement
 is the UN/LOCODE download source and whether the four CBH names are present with port function '1'.
 If any is absent, F1 cannot pass, and the design returns to the owner.
+
+## 14. The UN/LOCODE gate, measured, and the owner's ruling on ambiguity (2026-11-30)
+
+**Source.** UNECE's own endpoints `service.unece.org/trade/locode/loc24{1,2}csv.zip` and the
+`unece.org` code-list page return HTTP 403 to automated fetches. `unlocode.unece.org/downloads/
+unlocode-latest.zip` returns 200, but "latest" cannot be pinned. The pinnable source is the
+`datasets/un-locode` mirror at commit `0fb7229b64476966c67cb4b90f000d554154591c` (2026-11-01,
+"Update data from the UNECE release"):
+`https://raw.githubusercontent.com/datasets/un-locode/0fb7229b64476966c67cb4b90f000d554154591c/data/code-list.csv`,
+sha256 `1dc3bf5baf762ae644ec4247fefcb58f92cb1720fa84170417d71598b77843f0`, 116,477 lines.
+The `Function` column's first position is `1` for a port.
+
+**The four CBH names** (exact match on `Name`/`NameWoDiacritics`, casefolded):
+
+| label | every match | port-function matches |
+|---|---|---|
+| GERALDTON | AU GET, CA YGQ | **AU GET** |
+| KWINANA | AU KWI | **AU KWI** |
+| ESPERANCE | AU EPR, US EPZ | **AU EPR** |
+| ALBANY | AU ALH, 16 US/CA/NZ rows | **AU ALH, US ALB** |
+
+All four are present, so F1 is reachable. But **ALBANY is ambiguous**: an exact match with no
+country filter yields two port rows, and CBH states no country. `Albany Creek` (AU ACK) is not a
+match, because matching is exact.
+
+**Owner ruling (AskUserQuestion, 2026-11-30): the sibling country.** For each member, take the set
+of countries of its exact port-function matches. Intersect those sets over the whole group. If
+the intersection holds **exactly one** country, it filters every member's match. On CBH:
+{AU} ∩ {AU} ∩ {AU} ∩ {AU, US} = {AU}, so ALBANY → AU ALH. If the intersection is empty or holds
+more than one country, O2 refuses the whole group. This makes the owner's "double-verify the other
+port names" exact: it is closed within the group, uses no tolerance, and adds no fuzzy step. It
+supersedes § 5.4's "optional country filter when the document states one" for this loop. A member
+that still has more than one row after the filter makes O2 refuse the group.
