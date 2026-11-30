@@ -1167,7 +1167,7 @@ def _resolve_implicit_entities(graph, out, pass1_markers, pass1_of, contract, te
       read one list.
     - PROMOTE — PROCEDURAL recording. Each admitted member's pass-1 candidates are promoted
       through `ground._emit_grounded` with `cand` = the EXISTING node (no candidate is minted),
-      decided by the O1 ∧ O2 rule, considering the group's decision as evidence. The decision
+      decided by the O1 ∧ O2 rule, and `dec:partOf` the group's decision. The decision
       was made by O1 ∧ O2; this only records it per record."""
     from .etkl.captiongroup import caption_groups, leaf_header_rows
     from .etkl.membrane import suggester_agent
@@ -1223,7 +1223,11 @@ def _resolve_implicit_entities(graph, out, pass1_markers, pass1_of, contract, te
                     "the caption group this candidate belongs to was admitted by O1 and O2 under "
                     "one promotion decision; quarantine is the branch for a member of a group "
                     "either oracle refuses")
-                out.add((out.value(gn, ILADUB.wasPromotedBy), DEC.consideredEvidence, group_pd))
+                # The per-record decision is PART OF the group's (dec:partOf, dec.ttl: decision →
+                # larger decision; both ends are dec:DecisionHolon). Not dec:consideredEvidence,
+                # whose range is prov:Entity: a decision is a prov:Activity, and PROV-O makes the
+                # two disjoint (the misuse compile.py refuses at its multi_table record).
+                out.add((out.value(gn, ILADUB.wasPromotedBy), DEC.partOf, group_pd))
                 moved += 1
     return moved
 
@@ -1305,7 +1309,13 @@ def ground_document(graph, contract, proposer, terms, shapes, g,
                 status = ground_concept(concept, contract, subject, proposer, terms, shapes,
                                         scratch, page_context=context,
                                         admissible_memo=admissible_memo)
-                (cand,) = scratch.subjects(RDF.type, _ILADUB.CandidateConcept)
+                cands = list(scratch.subjects(RDF.type, _ILADUB.CandidateConcept))
+                if len(cands) != 1:
+                    raise AssertionError(
+                        f"ground_concept must mint exactly one iladub:CandidateConcept per call "
+                        f"(every path goes through _emit_candidate once); it minted {len(cands)} "
+                        f"for the caption concept {concept.value!r} from {concept.source}")
+                (cand,) = cands
                 # The minted link the flag joins on (spec § 12 JOIN-KEY TRAP): the caption node
                 # itself, never the region's local name, which repeats across pages.
                 scratch.add((cand, PROV.wasDerivedFrom, URIRef(concept.source)))

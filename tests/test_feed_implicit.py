@@ -149,7 +149,7 @@ def test_flag_join_is_page_unique(tmp_path):
 def test_membrane_conforms_after_pass2(tmp_path):
     """The promotion membrane (`validate_shapes=True`) holds after pass 2, and pass 2 really ran:
     each record's port is its caption grounded to the member's reference row, by a decision that
-    considered the group's decision as evidence."""
+    is `dec:partOf` the group's decision."""
     doc = _stacked(Graph(), 0, PORTS)
     res, out = _ground(doc, tmp_path, validate=True)
     group_pds = {pd for pd in out.subjects(RDF.type, ILADUB.PromotionDecision)
@@ -161,7 +161,8 @@ def test_membrane_conforms_after_pass2(tmp_path):
         for c in cands:
             (pd,) = out.subjects(ILADUB.reviews, c)
             assert pd != group_pd
-            assert (pd, DEC.consideredEvidence, group_pd) in out
+            assert (pd, DEC.partOf, group_pd) in out
+            assert (pd, DEC.consideredEvidence, group_pd) not in out
             (gn,) = out.objects(pd, DEC.produced)
             assert (gn, ILADUB.groundsTo, URIRef(EXPECTED_ROWS[label])) in out
     ported = {(s, str(o)) for s, o in out.subject_objects(CBH.port)}
