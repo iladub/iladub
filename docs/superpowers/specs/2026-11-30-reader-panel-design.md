@@ -305,3 +305,11 @@ whitespace excluded. camelot's glyphs are the `LTChar`s under each stream table'
 
 Per § 9 and the handoff, **the loop stops here for the owner.** No tolerance was added. Script:
 scratchpad `m1.py`/`m1b.py` (not committed; the commands and table above are the record).
+
+### 11.1 Owner ruling (2026-11-30, via AskUserQuestion): the join is a complete bijection
+
+A reader's glyph corresponds to the **same-character** iladub glyph it is **mutually nearest** to,
+and the page joins **only if that is a complete one-to-one matching**. Otherwise the page gets no
+panel, recorded as such (not as agreement). There is no tolerance and no tuned constant; the
+completeness requirement is the oracle. Exact equality is the special case (fed p0). Measured
+against this rule: complete on all four 06 pages (§ 11, 15,869 glyphs).
