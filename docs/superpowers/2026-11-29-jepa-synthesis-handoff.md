@@ -88,6 +88,12 @@ so it is handed off. Part 5 is graded per action.
     baseline (regenerate + its own PR) and is the owner's call.
   - The arms' venvs were in the scratchpad and may be gone. Reinstall from `04-parser-spike.md`
     (versions listed there).
+  - **DONE 2026-11-30: the owner checked both drafts, every cell correct.** `provenance.json`
+    records the attestation for each document. The exports are byte-identical to the drafts:
+    GrainCorp in full (461), CBH table-1 only (157). CBH tables 2-6 (565) rest on the owner's
+    statement, and no review log arrived. Copies are in `05-ag-truth/owner-exports/`.
+  - **The rerun is unblocked.** Read camelot's score as agreement with the draft, not as
+    independent evidence: camelot agreed with the draft on every cell before the review.
 
 - **5f. Owner's capability ruling (2026-11-30, in conversation; recorded only here and in memory).**
   CBH's spanning band `GERALDTON` is neither a header level nor a title. It is the implicit pair
