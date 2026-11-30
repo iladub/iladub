@@ -352,3 +352,21 @@ section-prefixed, with or without the port scheme. Doc impact on ids: none.
 
 **Next action, PROPOSED.** The owner rules (a) on the licence, and (b) on O1's discriminator / F2.
 After that, the plan.
+
+## 13. Owner rulings on § 12 (2026-11-30, in chat; recorded here)
+
+- **O1 stays as written** (a necessary structural check). Admission remains O1 ∧ O2.
+- **F2 is restated:** a planted well-known company caption over an isomorphic sub-table is refused
+  by **O2**, and stays a proposition. **F2b, new:** a planted caption whose sub-table is *not*
+  schema-isomorphic is refused by **O1**. On CBH the notice row-1 group is refused by O2 (and
+  `cannot_tell`), not by O1; § 10 item 3's claim stands corrected by § 12.
+- **UN/LOCODE is fetched at test time, never vendored.** There is no snapshot in the repo. A script
+  downloads it locally, pinned by sha256, in the same posture as the third-party corpus: it never
+  reaches CI, so tests that need it are corpus-marked and skip if it is absent. This supersedes the
+  "vendored snapshot under `vendor/`" wording of § 5.4 and § 11 (Q4: the row IRIs are those of the
+  locally fetched snapshot). The licence question is thereby avoided, not answered. Unverified: the
+  AU rows and their exact spellings, and a stable download URL to pin.
+
+**Next action, PROPOSED.** Write the plan in a fresh session from § 5–§ 13. Its first measurement
+is the UN/LOCODE download source and whether the four CBH names are present with port function '1'.
+If any is absent, F1 cannot pass, and the design returns to the owner.
