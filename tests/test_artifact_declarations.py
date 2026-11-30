@@ -331,8 +331,11 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # `vocab/queries/caption-groups.rq` and `vocab/queries/leaf-headers.rq`. Measured as a SET
     # against `64327595`'s `vocab/queries/*.rq`: added = exactly those two, removed = none. Every
     # `tab:` term they name was already declared. The `.ttl` population does not move.
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 6): the `.rq` population is **62** —
+    # `vocab/queries/implicit-entity-flag.rq`. Measured as a SET against `a93b0fc4`: added =
+    # exactly that file, removed = none. Every term it names was already declared.
     assert len(vocab_nodes) == len(artifact_files()) == 256
-    assert len(query_nodes) == len(query_files()) == 61
+    assert len(query_nodes) == len(query_files()) == 62
 
 
 def test_a_ttl_naming_an_undeclared_term_is_refused():

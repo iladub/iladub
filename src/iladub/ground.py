@@ -7,7 +7,7 @@ admissibleScheme membership + the contract SHACL shape) admits it. Confidence ne
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field as _dc_field
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -97,6 +97,17 @@ class SurfaceConcept:
     # Defaulted, so every existing construction site is untouched and the sites that compare
     # SurfaceConcepts BY VALUE still compare equal: both sides carry None.
     role: str | None = None
+    # Implicit-entity resolver Task 6: the IRI of the source NODE the feed read the concept from,
+    # set by `feed._inject_section_captions` for a section caption and by nothing else. `region`
+    # carries only the node's local name, and local names such as `htable1-bandcap0` repeat
+    # across the pages of one document, so the region cannot say WHICH caption a candidate came
+    # from; `feed.ground_document` needs exactly that to join a quarantined candidate to its
+    # caption group page-uniquely. Grounding never reads it.
+    #
+    # `compare=False`: a SurfaceConcept is compared and hashed BY VALUE at many sites (see `role`
+    # above), and carrying where a concept was read from must not make two equal readings
+    # unequal. Defaulted, so every existing construction site is untouched.
+    source: str | None = _dc_field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

@@ -37,6 +37,7 @@ from .ground import (ROLE_CELL_VALUE, ROLE_COLUMN_KEY, ROLE_ROW_KEY, SHARED_ROW_
 TAB = Namespace("https://w3id.org/iladub/tab#")
 PROV = Namespace("http://www.w3.org/ns/prov#")
 ETKL = Namespace("https://w3id.org/iladub/etkl#")
+_ILADUB = Namespace("https://w3id.org/iladub#")
 
 
 def _page_context(graph: Graph) -> str | None:
@@ -532,9 +533,9 @@ def _inject_group_keys(graph: Graph, members, rows: dict, row_cols: dict, owner:
                 row_cols.setdefault(row, set()).add(lcol)
 
 
-def _table_captions(graph: Graph, table) -> list[tuple[str, str]]:
+def _table_captions(graph: Graph, table) -> list[tuple[str, str, str]]:
     """A table's `tab:SectionCaption`s (a `tab:RegionCaption` SUBCLASS), ordered POSITIONALLY
-    (`tab:captionRow`, the caption node as a deterministic tie-break) — `[(text, region), ...]`.
+    (`tab:captionRow`, the caption node as a deterministic tie-break) — `[(text, region, iri), ...]`.
     Empty for the vast majority of tables, which assert no `tab:hasCaption` at all (every table
     before loop Q, and every table loop Q's section repair never touched).
 
@@ -560,7 +561,11 @@ def _table_captions(graph: Graph, table) -> list[tuple[str, str]]:
     `region` is the caption node's OWN fragment: a `RegionCaption` asserts no separate
     `prov:wasDerivedFrom` (compile.py commits captionText/captionRow directly on it), so this
     is the SAME fallback `_read_table` and `_inject_group_keys` already use when a node names
-    its own provenance rather than pointing at one — not a new provenance convention."""
+    its own provenance rather than pointing at one — not a new provenance convention.
+
+    The third member is the caption node's full IRI (implicit-entity resolver Task 6): the
+    fragment alone repeats across a document's pages, so `_inject_section_captions` carries the
+    IRI on the concept as `SurfaceConcept.source`."""
     caps = []
     for cap in graph.objects(table, TAB.hasCaption):
         if (cap, RDF.type, TAB.SectionCaption) not in graph:
@@ -572,7 +577,7 @@ def _table_captions(graph: Graph, table) -> list[tuple[str, str]]:
         row = int(row_lit) if row_lit is not None else 0
         caps.append((row, str(cap), str(text)))
     caps.sort(key=lambda t: (t[0], t[1]))
-    return [(text, str(cap).split("#")[-1]) for _, cap, text in caps]
+    return [(text, str(cap).split("#")[-1], cap) for _, cap, text in caps]
 
 
 def _inject_section_captions(graph: Graph, members, rows: dict, owner: dict) -> None:
@@ -600,12 +605,13 @@ def _inject_section_captions(graph: Graph, members, rows: dict, owner: dict) -> 
             if owner.get(row) != t:
                 continue
             own_y = min(y for _, y, _, _ in cells)
-            for k, (text, region) in enumerate(caps):
+            for k, (text, region, cap_iri) in enumerate(caps):
                 # Column None: a caption names no column, so a key split copies it into EVERY
                 # record of the row rather than into one — the same reading the missing
                 # occupancy guard above already takes.
                 cells.append((-1000.0 + k, own_y,
-                             SurfaceConcept(text, text, region, is_section_marker=True),
+                             SurfaceConcept(text, text, region, is_section_marker=True,
+                                            source=cap_iri),
                              None))
 
 
@@ -1118,9 +1124,114 @@ def _validate_grounding(g) -> tuple[bool, str]:
     return membrane.validate(g, _GROUND_SHAPES, _GROUND_ONT)
 
 
+_IMPLICIT_FLAG = None
+
+
+def _implicit_flag_query():
+    """`vocab/queries/implicit-entity-flag.rq`, prepared once per process."""
+    global _IMPLICIT_FLAG
+    if _IMPLICIT_FLAG is None:
+        from rdflib.plugins.sparql import prepareQuery
+        from .etkl.compile import _repo_vocab   # the walk-up locator, as _derive_traversal
+        _IMPLICIT_FLAG = prepareQuery(
+            Path(_repo_vocab(), "queries", "implicit-entity-flag.rq").read_text(encoding="utf-8"))
+    return _IMPLICIT_FLAG
+
+
+class _NoSplitKeyName:
+    """Arm 3's proposer for the cascade calls `ground_document` makes: it proposes nothing, so
+    arm 3, if ever reached, quarantines nothing and asserts nothing. `ground_document` takes no
+    split-key-name proposer, and the implicit arm replaces arm 3 on exactly the groups it is
+    called for (no contract field admits a quarantined-by-no-admissible-field member)."""
+
+    def propose_split_key_name(self, markers, context):
+        return []
+
+
+def _resolve_implicit_entities(graph, out, pass1_markers, pass1_of, contract, terms, shapes,
+                               reference, kind_proposer, context) -> int:
+    """Flag → resolve → promote per record (implicit-entity resolver Task 6; spec § 5.2, § 5.4,
+    § 5.5). Returns how many pass-1 candidates pass 2 promoted.
+
+    §8 classes, per step:
+    - FLAG — AXIOM. `implicit-entity-flag.rq` (a SELECT, open world, evidence-positive, no NOT
+      EXISTS) lists the captions whose pass-1 candidate carries the no-admissible-field
+      quarantine, joined on the caption's own IRI. It runs over `pass1_markers` — the triples
+      THIS call's pass 1 wrote for section captions, a subset of `out` — ∪ the compiled graph,
+      so a `g` that already holds another call's candidates cannot flag anything here.
+      The one step outside the query, keeping a group only when EVERY member was returned, is
+      exact set inclusion over the rows in hand (decidable, no constant), the same glue as
+      `captiongroup.siblings_isomorphic`; it is holon-scoped to the one group.
+    - RESOLVE — Task 5's cascade, `resolve_split_key_name(..., implicit=...)`, writing into `out`.
+      The markers ARE the group's labels, so the proposer, O2 and the candidate's surface text all
+      read one list.
+    - PROMOTE — PROCEDURAL recording. Each admitted member's pass-1 candidates are promoted
+      through `ground._emit_grounded` with `cand` = the EXISTING node (no candidate is minted),
+      decided by the O1 ∧ O2 rule, considering the group's decision as evidence. The decision
+      was made by O1 ∧ O2; this only records it per record."""
+    from .etkl.captiongroup import caption_groups, leaf_header_rows
+    from .etkl.membrane import suggester_agent
+    from .ground import DEC, ILADUB, SH, _emit_grounded, _property_shape
+    from .implicitkey_reader import default_proposer
+    from .splitkey import _REFERENCE_RULE, ImplicitInputs, resolve_split_key_name
+
+    scope = Graph()
+    scope += pass1_markers
+    scope += graph
+    quarantined: dict = {}
+    for r in scope.query(_implicit_flag_query()):
+        quarantined.setdefault(str(r.cap), []).append(r.cand)
+    if not quarantined:
+        return 0
+    if kind_proposer is None:
+        kind_proposer = default_proposer()
+
+    moved = 0
+    for group in caption_groups(graph):
+        if not all(cap in quarantined for cap, _label, _table in group.members):
+            continue
+        labels = [label for _cap, label, _table in group.members]
+        # The proposer's context, and part of its recorded question key: the head member's leaf
+        # header labels, SORTED — the graph carries no column ordinal (spec § 12), so sorting is
+        # what makes the key the same on every compile of one document.
+        headers = tuple(sorted(label for _col, label in
+                               leaf_header_rows(graph, group.members[0][2])))
+        res = resolve_split_key_name(
+            labels, contract, terms, _NoSplitKeyName(), out, context or "",
+            implicit=ImplicitInputs(group=group, evidence=graph, reference=reference,
+                                    kind_proposer=kind_proposer, headers=headers))
+        if not res.values:                       # refused, or an arm that names without values
+            continue
+        group_pd = out.value(res.node[0], ILADUB.wasPromotedBy)
+        confidence = float(out.value(group_pd, DEC.confidence))
+        rule = suggester_agent(_REFERENCE_RULE)
+        field = res.field
+        ps = _property_shape(shapes, field.fills_property)
+        datatype = shapes.value(ps, SH.datatype) if ps is not None else None
+        row_of = dict(res.values)
+        for cap, label, _table in group.members:
+            for cand in quarantined[cap]:
+                subject, concept = pass1_of[cand]
+                gn = _emit_grounded(
+                    out, concept, subject, contract.target_class, field, URIRef(row_of[label]),
+                    cand, rule, confidence,
+                    "Caption %r is a member of the caption group at position %s, admitted as a "
+                    "whole by O1 (sibling schema-isomorphism) and O2 (the pinned reference) under "
+                    "one promotion decision; this record's caption candidate is grounded to the "
+                    "member's reference row %s." % (label, group.position, row_of[label]),
+                    datatype,
+                    "the caption group this candidate belongs to was admitted by O1 and O2 under "
+                    "one promotion decision; quarantine is the branch for a member of a group "
+                    "either oracle refuses")
+                out.add((out.value(gn, ILADUB.wasPromotedBy), DEC.consideredEvidence, group_pd))
+                moved += 1
+    return moved
+
+
 def ground_document(graph, contract, proposer, terms, shapes, g,
                     validate_shapes: bool = False, *,
-                    traversal: Traversal | None = None) -> FeedResult:
+                    traversal: Traversal | None = None,
+                    reference=None, kind_proposer=None) -> FeedResult:
     """Ground a compiled document's record tables against a contract: one subject per row, each
     cell grounded via the shipped ground_concept oracle (unchanged). Populates `g` with grounded
     nodes + promotion decisions + propositions; returns the grounded/proposed tally.
@@ -1135,6 +1246,15 @@ def ground_document(graph, contract, proposer, terms, shapes, g,
 
     `traversal`, when given, also derives this call's GroundingPortal and CleanDocumentHolon
     (spec 2026-10-15 § 3.4) into `g`, before the membrane runs. `None` runs no query.
+
+    `reference` (a `unlocode.SeaportReference`; implicit-entity resolver Task 6, spec § 5), when
+    given, adds the implicit-entity resolver after pass 1: each section caption's candidate is
+    linked to its caption node (`prov:wasDerivedFrom`), the caption groups every member of which
+    pass 1 quarantined by the no-admissible-field rule are flagged and disposed by
+    `splitkey.resolve_split_key_name`'s implicit arm, and every pass-1 candidate of an admitted
+    member is promoted in place — the tally moves it from proposed to grounded. `kind_proposer`
+    is the closed-kind proposer (default: `implicitkey_reader.default_proposer()`, recorded
+    replay). `reference=None` runs none of it: the call is the one without the keyword.
     """
     from .ground import ROLE_CELL_VALUE, ground_concept, require_role_oracles
 
@@ -1170,15 +1290,40 @@ def ground_document(graph, contract, proposer, terms, shapes, g,
     # so scope would silently ride on an identity choice made for other reasons, and it costs a
     # copy of all of `g`. The fresh graph IS this call's output, whatever its node identities.
     out = Graph() if traversal is not None else g
+    # Implicit-entity resolver (Task 6): with a reference, each section caption's concept is
+    # grounded into a scratch graph first, so its candidate node — which `ground_concept` does not
+    # return — is the one `iladub:CandidateConcept` there (every path of `ground_concept` mints
+    # exactly one, through `_emit_candidate`). The scratch is merged into `out` unchanged: `out` is
+    # write-only on this path (see THE TRAVERSAL'S SCOPE above), so the triples are today's.
+    pass1_markers = Graph() if reference is not None else None
+    pass1_of: dict = {}
     for rec in records:
         subject = _record_uri(rec.row_id)
         for concept in rec.concepts:
-            status = ground_concept(concept, contract, subject, proposer, terms, shapes, out,
-                                    page_context=context, admissible_memo=admissible_memo)
+            if pass1_markers is not None and concept.source is not None:
+                scratch = Graph()
+                status = ground_concept(concept, contract, subject, proposer, terms, shapes,
+                                        scratch, page_context=context,
+                                        admissible_memo=admissible_memo)
+                (cand,) = scratch.subjects(RDF.type, _ILADUB.CandidateConcept)
+                # The minted link the flag joins on (spec § 12 JOIN-KEY TRAP): the caption node
+                # itself, never the region's local name, which repeats across pages.
+                scratch.add((cand, PROV.wasDerivedFrom, URIRef(concept.source)))
+                pass1_markers += scratch
+                out += scratch
+                pass1_of[cand] = (subject, concept)
+            else:
+                status = ground_concept(concept, contract, subject, proposer, terms, shapes, out,
+                                        page_context=context, admissible_memo=admissible_memo)
             if status == "grounded":
                 grounded += 1
             else:
                 proposed += 1
+    if pass1_markers is not None:
+        moved = _resolve_implicit_entities(graph, out, pass1_markers, pass1_of, contract, terms,
+                                           shapes, reference, kind_proposer, context)
+        grounded += moved
+        proposed -= moved
     if traversal is not None:
         derived = _derive_traversal(out, traversal)
         g += out

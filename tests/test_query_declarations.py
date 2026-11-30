@@ -172,10 +172,16 @@ def test_the_membrane_binds_one_focus_node_per_query_file():
     RE-MEASURED 2026-11-30 (implicit-entity resolver Task 3): 59 -> 61, `caption-groups.rq` and
     `leaf-headers.rq` — the AXIOM caption-group position and oracle O1's leaf-header read (spec
     `2026-11-30-implicit-entity-resolver-design.md` § 5.1, § 5.4, § 12). Measured as a set against
-    `64327595`: added = exactly those two files, removed = none."""
+    `64327595`: added = exactly those two files, removed = none.
+
+    RE-MEASURED 2026-11-30 (implicit-entity resolver Task 6): 61 -> 62,
+    `implicit-entity-flag.rq` — the AXIOM flag over pass-1 quarantine verdicts (spec
+    `2026-11-30-implicit-entity-resolver-design.md` § 5.2, § 12). Measured as a set against
+    `a93b0fc4`: `git ls-files vocab/queries` = 61, `ls vocab/queries/*.rq` = 62, the one untracked
+    file is exactly that one, removed = none."""
     data = evidence_graph() + declaring_graph()
     focus = set(data.subjects(RDF.type, ETKL.QueryArtifact))
-    assert len(focus) == len(query_files()) == 61, sorted(focus)
+    assert len(focus) == len(query_files()) == 62, sorted(focus)
 
 
 def test_the_leak_fixture_is_not_in_the_population():
