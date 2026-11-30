@@ -179,3 +179,43 @@ def test_ignored_band_pageless_rejected():
     )
     assert "An ignored band must reach a page through its source region " \
            "(provenance to the page)." in fired, fired
+
+
+# --- implicit-entity resolver vocabulary: a refusal reason and a reference match ---
+
+def test_resolver_terms_declared_and_labelled():
+    """iladub:refusedBecause and etkl:referenceMatch are declared in their own ontologies,
+    labelled, and neither ontology gains a w3id.org/holon reference (source ownership)."""
+    from rdflib import URIRef, RDF, RDFS, OWL
+    ilad = _g(os.path.join(ONT, "iladub.ttl"))
+    etkl = _g(os.path.join(ONT, "etkl.ttl"))
+    rb = URIRef("https://w3id.org/iladub#refusedBecause")
+    rm = URIRef("https://w3id.org/iladub/etkl#referenceMatch")
+    assert (rb, RDF.type, OWL.DatatypeProperty) in ilad
+    assert (rm, RDF.type, OWL.ObjectProperty) in etkl
+    assert (rb, RDFS.label, None) in ilad and (rm, RDFS.label, None) in etkl
+    assert (rb, RDFS.range, None) not in ilad  # open: rdf:langString must be admitted
+    for path in (os.path.join(ONT, "iladub.ttl"), os.path.join(ONT, "etkl.ttl")):
+        assert "w3id.org/holon" not in open(path, encoding="utf-8").read()
+
+
+_RESOLVER_ONT = [os.path.join(ONT, "etkl.ttl"), os.path.join(ONT, "iladub.ttl")]
+
+
+def test_reference_match_conformant():
+    c, t = _validate(
+        [os.path.join(EX, "reference-match-conformant.ttl")],
+        os.path.join(SH, "etkl-shapes.ttl"),
+        _RESOLVER_ONT,
+    )
+    assert c, t
+
+
+def test_reference_match_literal_rejected():
+    """A referenceMatch whose object is a literal is refused BY the IRI requirement."""
+    fired = _messages(
+        [os.path.join(TST, "reference-match-literal-leak.ttl")],
+        os.path.join(SH, "etkl-shapes.ttl"),
+        _RESOLVER_ONT,
+    )
+    assert "An etkl:referenceMatch must point at a reference row IRI, never a literal." in fired, fired

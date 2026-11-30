@@ -1,0 +1,19 @@
+@prefix etkl:   <https://w3id.org/iladub/etkl#> .
+@prefix iladub: <https://w3id.org/iladub#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:     <https://example.org/demo#> .
+
+#  A caption resolved to a reference row: etkl:referenceMatch points the caption's
+#  concept at the reference row IRI (an IRI, never a literal). A caption the resolver
+#  could not ground stays a quarantined CandidateConcept and carries iladub:refusedBecause
+#  (language-tagged literals allowed — its range is deliberately open).
+
+ex:caption-geraldton a iladub:CandidateConcept ;
+    rdfs:label "GERALDTON" ;
+    etkl:referenceMatch <urn:iladub:unlocode:AUGET> .
+
+ex:caption-unknown a iladub:CandidateConcept ;
+    rdfs:label "XYZZY" ;
+    iladub:refusedBecause "no reference row matches the caption"@en .
