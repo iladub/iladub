@@ -109,6 +109,11 @@ def test_the_population_is_every_file_in_vocab_queries():
     RE-MEASURED 2026-10-29 (R74 stacked-grids Task 3): 58 -> 59, `stacked-grids.rq` — the AXIOM
     derivation of tab:StackedGrids from intra-page tab:continuesTable runs (spec
     `2026-10-28-r74-stacked-grids-design.md` § 4.2, § 11.2 F1/F4). Measured as a set against
-    `488d439`: added = exactly that file, removed = none."""
+    `488d439`: added = exactly that file, removed = none.
+
+    RE-MEASURED 2026-11-30 (implicit-entity resolver Task 3): 59 -> 61, `caption-groups.rq` and
+    `leaf-headers.rq` — the AXIOM caption-group position and oracle O1's leaf-header read (spec
+    `2026-11-30-implicit-entity-resolver-design.md` § 5.1, § 5.4, § 12). Measured as a set against
+    `64327595`: added = exactly those two files, removed = none."""
     assert query_files() == sorted(QUERY_DIR.glob("*.rq"))
-    assert len(query_files()) == 59, len(query_files())
+    assert len(query_files()) == 61, len(query_files())

@@ -327,8 +327,12 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # `tests/reference-match-literal-leak.ttl` (CLAUDE.md § Serialization). Measured as a SET after
     # `git add`: added = exactly those two, removed = none. Not carved out: they name declared
     # `etkl:`/`iladub:` terms only (`etkl:referenceMatch`, `iladub:refusedBecause`).
+    # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 3): the `.rq` population is **61** —
+    # `vocab/queries/caption-groups.rq` and `vocab/queries/leaf-headers.rq`. Measured as a SET
+    # against `64327595`'s `vocab/queries/*.rq`: added = exactly those two, removed = none. Every
+    # `tab:` term they name was already declared. The `.ttl` population does not move.
     assert len(vocab_nodes) == len(artifact_files()) == 256
-    assert len(query_nodes) == len(query_files()) == 59
+    assert len(query_nodes) == len(query_files()) == 61
 
 
 def test_a_ttl_naming_an_undeclared_term_is_refused():
