@@ -403,3 +403,15 @@ Each mismatch class has one cause, and neither is the x-centre rule:
 defect (CLAUDE.md core principle 6) that exists apart from the panel. Cause 1 is a carriage question
 about the absorbed unit marker. Per the handoff, both go to the owner before any fold. No tolerance
 was added.
+
+### 13.1 Owner rulings (2026-11-30, in chat, accepting the recommendations)
+
+- **Cause 2 (wrong `tab:onPage`) is fixed first, in its own PR: #393** (`fix/word-page-carried`).
+  `rule_aware_lines` now requires `page`, and the weld keeps its words' page. Measured after the
+  fix, graincorp p0 has 0 mismatches and 0 multiply-claimed glyphs, so the 12 were the wrong-page
+  cells. Blast radius: graincorp-stem only, −3,296 triples. These were phantom page-0 RuleSpans
+  that the p1/p2 page graphs minted (see the PR).
+- **Cause 1 (absorbed unit marker): exact or refused.** The iladub side of the join takes a cell
+  only if re-deriving its glyphs from `tab:hasBBox` reproduces its text exactly. A cell that fails
+  gets no panel and is recorded as such, not as agreement. No exception rule. On the four 06 pages,
+  that refuses apple's 6 `$` DataGrid cells.
