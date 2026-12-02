@@ -344,7 +344,9 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # RE-MEASURED 2026-12-02 (reader panel Task 3, review fix): the `.rq` population is **65** —
     # `vocab/queries/reading-observations.rq`. Measured as a SET against `89c044d4`: added = exactly
     # that file, removed = none. The `.ttl` population does not move.
-    assert len(vocab_nodes) == len(artifact_files()) == 257
+    # RE-MEASURED 2026-12-02 (reader panel Task 5, owed by Task 4): the `.ttl` population is **258** —
+    # `vocab/shapes/reading-panel-shapes.ttl`, added by `0136fa09`. The `.rq` one does not move.
+    assert len(vocab_nodes) == len(artifact_files()) == 258
     assert len(query_nodes) == len(query_files()) == 65
 
 

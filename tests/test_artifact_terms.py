@@ -191,7 +191,10 @@ def test_the_population_is_every_tracked_ttl_outside_the_fixture_directory():
     # RE-MEASURED 2026-12-02 (reader panel Task 3): 256 -> 257 — `vocab/ontology/tab-panel.ttl`, the
     # panel's vocabulary. Measured as a SET against `d50a65ab` after `git add`: added = exactly that
     # file, removed = none. Not carved out: every term it names it or `tab.ttl` declares.
-    assert len(artifact_files()) == len(tracked) - len(carved) == 257
+    # RE-MEASURED 2026-12-02 (reader panel Task 5, owed by Task 4): 257 -> 258 —
+    # `vocab/shapes/reading-panel-shapes.ttl`, the panel's membrane, added by `0136fa09`. Measured as
+    # a SET of `.ttl` against `main`: added = the two panel files, removed = none.
+    assert len(artifact_files()) == len(tracked) - len(carved) == 258
 
 
 def test_each_file_gets_its_own_named_graph():
