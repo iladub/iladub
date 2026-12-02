@@ -337,8 +337,17 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # RE-MEASURED 2026-11-30 (implicit-entity resolver Task 6): the `.rq` population is **62** —
     # `vocab/queries/implicit-entity-flag.rq`. Measured as a SET against `a93b0fc4`: added =
     # exactly that file, removed = none. Every term it names was already declared.
-    assert len(vocab_nodes) == len(artifact_files()) == 256
-    assert len(query_nodes) == len(query_files()) == 62
+    # RE-MEASURED 2026-12-02 (reader panel Task 3): the `.ttl` population is **257** —
+    # `vocab/ontology/tab-panel.ttl` — and the `.rq` population is **64** —
+    # `vocab/queries/reading-disagreements.rq` and `vocab/queries/reading-panel-counts.rq`. Both
+    # measured as a SET against `d50a65ab` after `git add`: added = exactly those, removed = none.
+    # RE-MEASURED 2026-12-02 (reader panel Task 3, review fix): the `.rq` population is **65** —
+    # `vocab/queries/reading-observations.rq`. Measured as a SET against `89c044d4`: added = exactly
+    # that file, removed = none. The `.ttl` population does not move.
+    # RE-MEASURED 2026-12-02 (reader panel Task 5, owed by Task 4): the `.ttl` population is **258** —
+    # `vocab/shapes/reading-panel-shapes.ttl`, added by `0136fa09`. The `.rq` one does not move.
+    assert len(vocab_nodes) == len(artifact_files()) == 258
+    assert len(query_nodes) == len(query_files()) == 65
 
 
 def test_a_ttl_naming_an_undeclared_term_is_refused():

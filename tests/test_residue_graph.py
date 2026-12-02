@@ -294,4 +294,8 @@ def test_the_graph_reports_parked_rows_and_the_structural_candidates():
     # ADDED = [351, 352, 353, 354, 355, 356, 357], REMOVED = []. None of the seven is cited by a
     # `prog:blockedBy` or has an open neighbour. Controlled: `--candidates` over main's register files
     # (git archive of be299da7) gives 112, over the branch's 119, and the diff is exactly R351-R357.
-    assert len(expected) == 119
+    # RE-MEASURED 2026-12-02 (R358-R363 raised, branch spec/reader-panel): 119 -> 125,
+    # ADDED = [358, 359, 360, 361, 362, 363], REMOVED = []. None of the six is cited by a
+    # `prog:blockedBy` or links to a row. Controlled: `--candidates` over main's register files
+    # (git archive of origin/main) gives 119, over the branch's 125, and the diff is exactly R358-R363.
+    assert len(expected) == 125

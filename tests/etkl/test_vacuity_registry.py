@@ -108,6 +108,11 @@ VACUITY_REGISTRY = {
     TAB.BaseFactShape: (
         "corpus does not exercise it — measured 0 focus nodes on all 7 documents. RESIDUE: "
         "corpus gap or dead shape, not adjudicated here."),
+    TAB.JoinDisagreementShape: (
+        "corpus does not exercise it — measured 0 focus nodes on all 7 documents, 2026-12-02, the "
+        "reader panel running. The spec's one join (2026-11-30-reader-panel-design § 15.2 item 3) "
+        "is in held-out arxiv, which this sweep does not compile. Live on F1's derived graph in "
+        "tests/etkl/test_panel_shapes.py. The panel's other seven shapes are live here."),
     # DELETED 2026-08-31 (R45 loop): TAB.LicenceRefusalShape. It was registered idle with the
     # adjudication "who-wfa DOES refuse a licence, on pair (1,2), but the graph FACT is withheld
     # because the edge names two table URIs and one of those regions asserted no table" — and a
@@ -322,10 +327,12 @@ def _runnable(sg, select):
 
 @pytest.fixture(scope="module")
 def corpus_graphs():
-    """The 7 corpus documents, compiled once and subclass-closed. ~5.5 minutes.
+    """The 7 corpus documents, compiled once and subclass-closed. 17 minutes (measured 2026-12-02,
+    the reader panel running). The corpus tests need the `panel` extra: without it no panel triple
+    is emitted and the panel's shapes are idle.
 
     `-m corpus` because of exactly that cost: the plan is explicit that the fast suite must
-    not grow a five-minute dependency. Placed beside `test_membrane.py` rather than
+    not grow a dependency on it. Placed beside `test_membrane.py` rather than
     `test_membrane_equiv.py` because the latter skips wholesale without `pyrudof`, which is
     not a core dependency — and the default install is the side that must run this guard.
     """
@@ -584,7 +591,7 @@ def test_o2_the_guard_catches_r87_itself():
     furnishing removed, the guard would have let R87 through again.
 
     Offline and fast: the criterion is a pure function of (graph, shapes), so O2 does not
-    need five minutes of PDF compiling to be pinned.
+    need the corpus compile (17 minutes) to be pinned.
     """
     sg = shapes_graph()
     furnished, _ = _furnished_graph()

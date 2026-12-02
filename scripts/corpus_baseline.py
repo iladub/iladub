@@ -60,7 +60,8 @@ INPUTS = ("src", "vocab", "readings", "tests/ground-truth", "pyproject.toml",
 LIVE_ENV = ("BAML_LIVE", "ILADUB_RECORD_READINGS")
 
 # Recorded beside the fingerprint for a human to compare; no gate reads it (spec § 6).
-DISTRIBUTIONS = ("rdflib", "pyshacl", "pyyaml", "pdfplumber", "pdfminer.six", "numpy")
+DISTRIBUTIONS = ("rdflib", "pyshacl", "pyyaml", "pdfplumber", "pdfminer.six", "numpy",
+                 "camelot-py", "playa-pdf", "opencv-python-headless")
 
 
 def _sha256(path: pathlib.Path) -> str:
@@ -83,6 +84,10 @@ def _refusals() -> list[str]:
     untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", *INPUTS],
                                cwd=REPO, check=True, capture_output=True, text=True).stdout.split()
     out += [f"untracked input (git add it, or the fingerprint cannot see it): {p}" for p in untracked]
+    try:
+        metadata.version("camelot-py")
+    except metadata.PackageNotFoundError:
+        out.append('camelot-py is not installed: the compile would skip the reader panel (pip install -e ".[panel]")')
     return out
 
 

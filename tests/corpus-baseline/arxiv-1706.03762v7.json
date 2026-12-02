@@ -50,8 +50,8 @@
       "https://example.org/etkl/doc/p11#table11"
     ]
   ],
-  "graph_sha256": "509ada16bc7fd4bcccdc511f99efd74441058ba3f6b397d3006a0bd045da0163",
-  "graph_triples": 17526,
+  "graph_sha256": "375ba01c8711bb9bc055104f6d606164490e760bf12a0100f7a67985067212e6",
+  "graph_triples": 17606,
   "notes": [
     "page 0: adoption refused \u2014 the re-compile adopted nothing: nothing escalated, or no data grid was derived",
     "page 3: adoption refused \u2014 the re-compile adopted nothing: nothing escalated, or no data grid was derived",

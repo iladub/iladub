@@ -120,6 +120,15 @@ def test_the_population_is_every_file_in_vocab_queries():
     `implicit-entity-flag.rq` — the AXIOM flag over pass-1 quarantine verdicts (spec
     `2026-11-30-implicit-entity-resolver-design.md` § 5.2, § 12). Measured as a set against
     `a93b0fc4`: `git ls-files vocab/queries` = 61, `ls vocab/queries/*.rq` = 62, the one untracked
-    file is exactly that one, removed = none."""
+    file is exactly that one, removed = none.
+
+    RE-MEASURED 2026-12-02 (reader panel Task 3): 62 -> 64, `reading-disagreements.rq` and
+    `reading-panel-counts.rq` — the AXIOM contested-block derivation and its page record (spec
+    `2026-11-30-reader-panel-design.md` § 5.3, § 15.2). Measured as a set against `d50a65ab`:
+    added = exactly those two files, removed = none.
+
+    RE-MEASURED 2026-12-02 (reader panel Task 3, review fix): 64 -> 65,
+    `reading-observations.rq` — the transient observations the contested-block derivation reads.
+    Measured as a set against `89c044d4`: added = exactly that file, removed = none."""
     assert query_files() == sorted(QUERY_DIR.glob("*.rq"))
-    assert len(query_files()) == 62, len(query_files())
+    assert len(query_files()) == 65, len(query_files())

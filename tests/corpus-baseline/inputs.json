@@ -47,14 +47,17 @@
   ],
   "environment": {
     "distributions": {
+      "camelot-py": "2.2.0",
       "numpy": "2.5.0",
+      "opencv-python-headless": "5.0.0.93",
       "pdfminer.six": "20260107",
       "pdfplumber": "0.11.10",
+      "playa-pdf": "1.1.0",
       "pyshacl": "0.40.1",
       "pyyaml": "6.0.3",
       "rdflib": "7.6.0"
     },
     "python": "3.12.0"
   },
-  "fingerprint": "cd42df9e11f40ca30f75e46db558aefafdcc8c36b4858283fb5329701be36389"
+  "fingerprint": "e9034e68f93c3995d1e65d38bf216697ae04fcfe8e983d293f0f81cfeb46c92d"
 }

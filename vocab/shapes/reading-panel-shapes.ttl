@@ -1,0 +1,109 @@
+# reading-panel-shapes.ttl — the membrane of the reader panel's record.
+#
+# Licence: CC-BY-4.0 (vocabulary / spec). Author: François Rosselet. © 2026.
+# Namespace: https://w3id.org/iladub/tab (vocab/ontology/tab-panel.ttl)
+#
+# Spec 2026-11-30-reader-panel-design § 5.4, § 15.2 items 9-11. Gate class (CLAUDE.md § 8): AXIOM,
+# CONSTRAINT — closed world, derives nothing. It validates what vocab/queries/reading-*.rq built.
+#
+# ON THE DEC LEG, which always runs: the tab leg does not (§ 15.2 item 11). A document with no
+# panel triple has no focus node here. tab-panel.ttl is not in the membrane's closure ontology, so
+# no subclass axiom of it is at work: every class a shape needs is targeted by name.
+#
+# No type is asked of a contested block, table or cell: the reader's IRIs are names only, and the
+# asserted ones are the tab leg's. tab:readerVersion is not required (it may be unknown).
+#
+# Pinned by tests/etkl/test_panel_shapes.py, one planted negative per constraint.
+
+@prefix tab:    <https://w3id.org/iladub/tab#> .
+@prefix iladub: <https://w3id.org/iladub#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+
+#################################################################
+#  A flag: one axis, one table, one reader table, one reader, one
+#  page record, and two or more parts.
+#################################################################
+
+tab:ReadingDisagreementShape a sh:NodeShape ;
+    sh:targetClass tab:ReadingDisagreement , tab:SplitDisagreement , tab:JoinDisagreement ;
+    sh:property [ sh:path tab:disagreementAxis ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( "column" "row" ) ;
+        sh:message "A reading disagreement has exactly one axis, column or row." ] ;
+    sh:property [ sh:path tab:contestedIn ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading disagreement is contested in exactly one asserted table." ] ;
+    sh:property [ sh:path tab:inReaderTable ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading disagreement is in exactly one reader table." ] ;
+    sh:property [ sh:path prov:wasAttributedTo ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading disagreement is attributed to exactly one reader." ] ;
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading disagreement is derived from exactly one page record." ] ;
+    sh:property [ sh:path tab:hasReadingPart ; sh:minCount 2 ;
+        sh:message "A reading disagreement has two or more reading parts." ] .
+
+tab:SplitDisagreementShape a sh:NodeShape ;
+    sh:targetClass tab:SplitDisagreement ;
+    sh:property [ sh:path tab:contestsBlock ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A split contests exactly one block." ] .
+
+tab:JoinDisagreementShape a sh:NodeShape ;
+    sh:targetClass tab:JoinDisagreement ;
+    sh:property [ sh:path tab:contestsBlock ; sh:minCount 2 ;
+        sh:message "A join contests two or more blocks." ] .
+
+#################################################################
+#  A flag is a proposition about a reading: never grounded content,
+#  and never a concept awaiting promotion, which would move
+#  etkl:membraneHealth.
+#################################################################
+
+tab:DisagreementNotGroundedShape a sh:NodeShape ;
+    sh:targetClass tab:ReadingDisagreement , tab:SplitDisagreement , tab:JoinDisagreement ;
+    sh:not [ sh:class iladub:GroundedNode ] ;
+    sh:message "A reading disagreement is not an iladub:GroundedNode." .
+
+tab:DisagreementNotCandidateShape a sh:NodeShape ;
+    sh:targetClass tab:ReadingDisagreement , tab:SplitDisagreement , tab:JoinDisagreement ;
+    sh:not [ sh:class iladub:CandidateConcept ] ;
+    sh:message "A reading disagreement is not an iladub:CandidateConcept." .
+
+#################################################################
+#  A part: one reader block, one asserted block, its cells.
+#################################################################
+
+tab:ReadingPartShape a sh:NodeShape ;
+    sh:targetClass tab:ReadingPart ;
+    sh:targetObjectsOf tab:hasReadingPart ;
+    sh:property [ sh:path tab:partReaderBlock ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading part has exactly one reader block." ] ;
+    sh:property [ sh:path tab:partBlock ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reading part has exactly one asserted block." ] ;
+    sh:property [ sh:path tab:partCell ; sh:minCount 1 ;
+        sh:message "A reading part has at least one cell." ] .
+
+#################################################################
+#  A page record: a reason no comparison was made, or all three
+#  counts, never both. The reasons are panel.NO_PANEL_REASONS.
+#################################################################
+
+tab:PanelRecordShape a sh:NodeShape ;
+    sh:targetClass tab:PanelRecord ;
+    sh:property [ sh:path tab:onPage ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A panel record is on exactly one page." ] ;
+    sh:property [ sh:path tab:noPanelReason ; sh:maxCount 1 ;
+        sh:in ( "no-text-layer" "reader-failed" "no-reader-table"
+                "incomplete-bijection" "overlapping-reader-cells" ) ;
+        sh:message "A panel record gives at most one known reason." ] .
+
+tab:PanelRecordOutcomeShape a sh:NodeShape ;
+    sh:targetClass tab:PanelRecord ;
+    sh:xone (
+        [ sh:property [ sh:path tab:noPanelReason ; sh:minCount 1 ; sh:maxCount 1 ] ,
+                      [ sh:path tab:refusedCells ; sh:maxCount 0 ] ,
+                      [ sh:path tab:splitCells ; sh:maxCount 0 ] ,
+                      [ sh:path tab:mergedCells ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path tab:noPanelReason ; sh:maxCount 0 ] ,
+                      [ sh:path tab:refusedCells ; sh:minCount 1 ; sh:maxCount 1 ] ,
+                      [ sh:path tab:splitCells ; sh:minCount 1 ; sh:maxCount 1 ] ,
+                      [ sh:path tab:mergedCells ; sh:minCount 1 ; sh:maxCount 1 ] ] ) ;
+    sh:message "A panel record carries a reason or all three counts, never both." .

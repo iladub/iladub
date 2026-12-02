@@ -188,7 +188,13 @@ def test_the_population_is_every_tracked_ttl_outside_the_fixture_directory():
     # RE-MEASURED 2026-11-30 (final-review fix wave, I2): the example's referenceMatch subject is
     # now a `tab:SectionCaption` (with `tab:captionText`), the node the code writes it on. Both
     # are declared in `tab.ttl`; the file population does not move.
-    assert len(artifact_files()) == len(tracked) - len(carved) == 256
+    # RE-MEASURED 2026-12-02 (reader panel Task 3): 256 -> 257 — `vocab/ontology/tab-panel.ttl`, the
+    # panel's vocabulary. Measured as a SET against `d50a65ab` after `git add`: added = exactly that
+    # file, removed = none. Not carved out: every term it names it or `tab.ttl` declares.
+    # RE-MEASURED 2026-12-02 (reader panel Task 5, owed by Task 4): 257 -> 258 —
+    # `vocab/shapes/reading-panel-shapes.ttl`, the panel's membrane, added by `0136fa09`. Measured as
+    # a SET of `.ttl` against `main`: added = the two panel files, removed = none.
+    assert len(artifact_files()) == len(tracked) - len(carved) == 258
 
 
 def test_each_file_gets_its_own_named_graph():
@@ -287,7 +293,9 @@ def test_owned_prefixed_literals_are_not_mistaken_for_terms():
     ds = artifact_dataset()
     occurrences = [o for _, _, o, _ in ds.quads((None, None, None, None))
                    if isinstance(o, Literal) and str(o).startswith(OWNED_ROOT)]
-    assert len(occurrences) == 27
+    # 27 -> 28, 2026-12-02 (reader panel Task 3): `tab-panel.ttl`'s `vann:preferredNamespaceUri`,
+    # `https://w3id.org/iladub/tab#` again, so the distinct values do not move.
+    assert len(occurrences) == 28
     assert len({str(o) for o in occurrences}) == 10
     assert not any(isinstance(o, URIRef) for o in occurrences)
 

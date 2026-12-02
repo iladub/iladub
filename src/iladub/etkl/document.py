@@ -106,7 +106,7 @@ from pathlib import Path
 from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 from rdflib.namespace import PROV, SH, XSD
 
-from . import interpret
+from . import interpret, panel
 from .bands import band_text
 from .compile import (CompilationReport, compile_tables, page_bands, _DOC, _validate,
                       _refusal_message)
@@ -2053,6 +2053,11 @@ def compile_document(pdf_path: str, validate_shapes: bool = True,
     #   a document carrying a stack carries a same-page `continuesTable`, which only the stitching
     #   loop writes, and that loop sets `section_facts` — so the TAB leg runs on it.
     graph += interpret.run(STACKED_GRIDS_RQ, graph)
+    # THE READER PANEL (spec 2026-11-30-reader-panel § 15.1 M8). PROCEDURAL glue: it merges what
+    # `panel.run_panel` derived. Here for the two reasons above (no later step withdraws a table; the
+    # membrane sees the flags), and, like the stack, it does not read `validate_shapes`. Not in
+    # `compile_tables`, which a document reaches up to three ways. No other step reads its triples.
+    graph += panel.run_panel(graph, pdf_path, _DOC)
     _seal(graph, _legs_for_document(recognized, section_facts), validate_shapes)
 
     asserted = sum(rep.asserted for rep in pages)

@@ -455,4 +455,7 @@ def test_single_page_document_matches_compile_tables(tmp_path):
         set(doc.graph.triples((_DOC, ETKL.membraneHealth, None))) | \
         set(doc.graph.triples((_DOC, RDF.type, ETKL.CompiledDocumentHolon)))
     assert len(seal) == 5, sorted(seal)
-    assert len(doc.graph) - len(seal) == len(single.graph)
+    # The reader panel is the document's too, and adds its own triples (2026-12-02; 8 here: one page
+    # record, its agent, no flag). Counted by subject, so the equality holds with the extra absent.
+    panel = [t for t in doc.graph if str(t[0]).startswith(f"{_DOC}/panel/")]
+    assert len(doc.graph) - len(seal) - len(panel) == len(single.graph)

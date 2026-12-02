@@ -1,0 +1,77 @@
+# reading-observations.rq — one fact per (shared cell, iladub block), read by
+# reading-disagreements.rq (spec 2026-11-30-reader-panel-design.md § 5.3, § 15.2 items 1-3).
+#
+# GATE (CLAUDE.md § 8): AXIOM, derivation form. Which shared cell lies in which asserted block is
+# declarative over present facts: the asserted tab: graph and the transient panel evidence
+# (urn:iladub:panel:, minted by panel.evidence). No geometry, no tuned constant: every comparison
+# is equality.
+#
+# OPEN WORLD, evidence-positive. A cell the reader lacks mints no meeting and so no observation.
+# The one closed-world guard, the NOT EXISTS, is query-local and closes over one label's blocks
+# within one iladub table; every observation belongs to one reader table.
+#
+# TRANSIENT. The output is urn:iladub:panel: facts about panel facts. panel.derive hands it to the
+# flag query and drops it; it never enters a document graph.
+#
+# SHARED CELL: a meeting whose three counts are one term. common = |A n B|, so
+# common = |A| = |B| holds exactly when A = B (item 2).
+#
+# BLOCK of a shared cell, per axis: an entry cell's tab:atColumn / tab:atRow (first UNION arm); a
+# LABEL cell's is the one block the HeaderNodes of its table cover for it, and a label covering
+# several belongs to none (second arm). The explicit tab:LabelCell type matters: a derived row
+# group's tab:hasLabel is an EntryCell (tab.ttl), whose row is its own tab:atRow.
+#
+# FLAG IRIs (item 3). Each observation names the split flag and the join flag it would be part of.
+# A split's identity is (reader table, iladub table, block) and a join's is (reader block, iladub
+# table), so equal IRI means same unit (the space cannot occur in an IRI). Naming one mints nothing:
+# reading-disagreements.rq asserts only the contested ones. Both extend the reader's own IRI, under
+# {doc}/panel/.
+#
+# COST. One pass over the meetings per UNION arm and axis. The meeting triples are repeated in both
+# arms on purpose: a Join nested in a Join loses rdflib's lazy flag (algebra.analyse), which would
+# make meetings x cells a nested loop.
+#
+# Pinned by tests/etkl/test_panel_queries.py.
+#
+# © 2026 François Rosselet · CC-BY-4.0
+
+PREFIX tab: <https://w3id.org/iladub/tab#>
+PREFIX ev: <urn:iladub:panel:>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+CONSTRUCT {
+  ?obs ev:splitFlag ?splitFlag ;
+       ev:joinFlag ?joinFlag ;
+       ev:axis ?axis ;
+       ev:inTable ?table ;
+       ev:block ?block ;
+       ev:readerTable ?rt ;
+       ev:readerBlock ?rb ;
+       ev:cell ?cell ;
+       ev:page ?page .
+}
+WHERE {
+  VALUES (?axis ?at ?covers ?readerAxis) {
+    ("column" tab:atColumn tab:coversColumn ev:readerColumn)
+    ("row"    tab:atRow    tab:coversRow    ev:readerRow) }
+  {
+    ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
+       ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
+    ?cell ?at ?block .
+    ?table tab:hasCell|tab:hasDataCell ?cell .
+  } UNION {
+    ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
+       ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
+    ?cell rdf:type tab:LabelCell .
+    ?node tab:hasLabel ?cell ; ?covers ?block .
+    ?table tab:hasHeaderNode ?node ; tab:hasCell|tab:hasDataCell ?cell .
+    FILTER NOT EXISTS {
+      ?other tab:hasLabel ?cell ; ?covers ?block2 .
+      ?table tab:hasHeaderNode ?other .
+      FILTER(?block2 != ?block) }
+  }
+  BIND(CONCAT(STR(?table), " ", STR(?block)) AS ?inBlock)
+  BIND(IRI(CONCAT(STR(?rt), "/split/", SHA1(?inBlock))) AS ?splitFlag)
+  BIND(IRI(CONCAT(STR(?rb), "/join/", SHA1(STR(?table)))) AS ?joinFlag)
+  BIND(IRI(CONCAT(STR(?m), "/", ?axis, "/", SHA1(?inBlock))) AS ?obs)
+}
