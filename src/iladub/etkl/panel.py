@@ -11,23 +11,40 @@ Gate classification (CLAUDE.md § 8): PROCEDURAL, and irreducible on both halves
   multisets. Neither carries a constant or a tolerance: incompleteness, a tie, or inequality
   refuses, and a refusal is never agreement.
 
-Whether the reader SPLITS or JOINS a block is a derivation (AXIOM) and is not decided here.
+- `evidence` counts shared glyphs (exact set arithmetic) and writes facts; `derive` and `run_panel`
+  are engine glue, sequencing the extraction and invoking a SPARQL engine.
+
+Whether the reader SPLITS or JOINS a block is a derivation (AXIOM,
+`vocab/queries/reading-disagreements.rq`) and is not decided here.
 
 One index space: `ReaderTable.cells` and `admitted_cells` both hold indices into
 `page_glyphs(page)` — the page's non-whitespace glyphs in pdfplumber's order.
 """
 from __future__ import annotations
 
+import logging
 import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from importlib import metadata
+from pathlib import Path
 from typing import Iterator, Mapping, Sequence
 
 import numpy as np
 import pdfplumber
-from rdflib import Graph, URIRef
+from rdflib import RDF, Graph, Literal, Namespace, URIRef
 
+from . import interpret
 from .celltype import TAB
+
+_LOG = logging.getLogger(__name__)
+
+EV = Namespace("urn:iladub:panel:")     # transient evidence, never in a document graph
+READER_NAME = "camelot-stream"
+
+_QUERIES = Path(__file__).resolve().parents[3] / "vocab" / "queries"
+DISAGREEMENTS_RQ = _QUERIES / "reading-disagreements.rq"
+COUNTS_RQ = _QUERIES / "reading-panel-counts.rq"
 
 Glyph = tuple[str, float, float, float, float]   # char, x0, y0, x1, y1 in PDF user space
 
@@ -109,7 +126,8 @@ def read_page(pdf_path: str, page: int) -> ReaderPage:
     aborted compile (§ 15.2 item 13)."""
     try:
         tables, reason = _read(pdf_path, page)
-    except Exception:
+    except Exception:                # logged, so a fault of ours is not mistaken for the reader's
+        _LOG.warning("panel: no reading of page %d of %s", page, pdf_path, exc_info=True)
         tables, reason = (), "reader-failed"
     return ReaderPage(page, tables, reason)
 
@@ -145,8 +163,9 @@ def _read(pdf_path: str, page: int) -> tuple[tuple[ReaderTable, ...], str | None
                 warnings.simplefilter("ignore")
                 indices = get_table_index(table, line, direction)[0]
             for row, col, _text in indices:
-                # -1 is camelot's "none": a line in a row's band but beside every column comes
-                # back as (row, -1), and camelot's own table does not hold it.
+                # -1 is camelot's "none". Measured on camelot 2.2.0: (row, -1) is a line in a row's
+                # band but beside every column, in the three documents that have one (cbh-stem p0,
+                # caltrain, who-covid p6), and there camelot's own table does not hold it.
                 if min(row, col) >= 0:
                     cells[row, col] |= glyphs
         placed.append(cells)
@@ -172,6 +191,12 @@ def _leaves(obj, leaf: type) -> Iterator:
             yield from _leaves(child, leaf)
 
 
+def _asserted(graph: Graph) -> set[tuple[URIRef, int]]:
+    """Every asserted cell with a page it is on (§ 15.2 item 12)."""
+    return {(c, int(n)) for p in (TAB.hasCell, TAB.hasDataCell) for c in graph.objects(None, p)
+            if (c, TAB.hasBBox, None) in graph for n in graph.objects(c, TAB.onPage)}
+
+
 def admitted_cells(graph: Graph, page: int, chars) -> tuple[dict[URIRef, frozenset[int]], int]:
     """The asserted cells of one page whose glyphs re-derive their text exactly, and the count
     refused (§§ 13.1, 14; which cells: § 15.2 item 12).
@@ -182,9 +207,7 @@ def admitted_cells(graph: Graph, page: int, chars) -> tuple[dict[URIRef, frozens
     cell itself refused for its text, since either of the two may be the one misplaced."""
     inked = _inked(chars)
     centres = [((c["x0"] + c["x1"]) / 2.0, (c["top"] + c["bottom"]) / 2.0) for c in inked]
-    asserted = {c for p in (TAB.hasCell, TAB.hasDataCell) for c in graph.objects(None, p)
-                if (c, TAB.hasBBox, None) in graph
-                and any(int(n) == page for n in graph.objects(c, TAB.onPage))}
+    asserted = {c for c, n in _asserted(graph) if n == page}
 
     held = {c: _held(graph, c, centres) for c in asserted}
     claims = Counter(i for ids in held.values() for i in ids)
@@ -209,3 +232,69 @@ def _held(graph: Graph, cell, centres) -> frozenset[int]:
     box = graph.value(cell, TAB.hasBBox)
     x0, top, x1, bottom = (float(graph.value(box, p)) for p in (TAB.x0, TAB.y0, TAB.x1, TAB.y1))
     return frozenset(i for i, (x, y) in enumerate(centres) if x0 <= x <= x1 and top <= y <= bottom)
+
+
+def evidence(graph: Graph, pages: Sequence[tuple[ReaderPage, Mapping[URIRef, frozenset[int]], int]],
+             doc_uri: URIRef) -> Graph:
+    """Transient facts: one per page, and one `ev:Meeting` per (reader cell, admitted cell) sharing a
+    glyph. Each page comes with its admitted cells and its refused count. Nothing is read from
+    `graph`, which holds the blocks the queries join these facts to."""
+    out = Graph()
+    agent = URIRef(f"{doc_uri}/panel/reader")
+    for read, admitted, refused in pages:
+        record = URIRef(f"{doc_uri}/panel/p{read.page}")
+        out.add((agent, EV.name, Literal(READER_NAME)))
+        version = _reader_version()
+        if version is not None:
+            out.add((agent, EV.version, Literal(version)))
+        out.add((record, RDF.type, EV.Page))
+        out.add((record, EV.pageIndex, Literal(read.page)))
+        out.add((record, EV.reader, agent))
+        if read.no_panel is not None:
+            out.add((record, EV.noPanelReason, Literal(read.no_panel)))
+            continue
+        out.add((record, EV.refused, Literal(refused)))
+        owner = {i: c for c, ids in admitted.items() for i in ids}
+        for table in read.tables:
+            t = URIRef(f"{record}/t{table.index}")
+            for (row, col), ids in table.cells.items():
+                common = Counter(owner[i] for i in ids if i in owner)
+                for k, cell in enumerate(sorted(common)):
+                    m = EV[f"meeting/{read.page}/{table.index}/{row}/{col}/{k}"]
+                    out.add((m, RDF.type, EV.Meeting))
+                    out.add((m, EV.page, record))
+                    out.add((m, EV.readerTable, t))
+                    out.add((m, EV.readerRow, URIRef(f"{t}/r{row}")))
+                    out.add((m, EV.readerColumn, URIRef(f"{t}/c{col}")))
+                    out.add((m, EV.cell, cell))
+                    out.add((m, EV.common, Literal(common[cell])))
+                    out.add((m, EV.readerSize, Literal(len(ids))))
+                    out.add((m, EV.assertedSize, Literal(len(admitted[cell]))))
+    return out
+
+
+def _reader_version() -> str | None:
+    try:
+        return metadata.version("camelot-py")
+    except metadata.PackageNotFoundError:    # importable but not installed: no version to state
+        return None
+
+
+def derive(graph: Graph, evidence: Graph) -> Graph:
+    """The panel's triples for these facts. Engine glue: both decisions are the queries'."""
+    return (interpret.run(DISAGREEMENTS_RQ, graph, evidence)
+            + interpret.run(COUNTS_RQ, evidence))
+
+
+def run_panel(graph: Graph, pdf_path: str, doc_uri: URIRef) -> Graph:
+    """Read every page holding an asserted cell and derive; empty without the extra."""
+    if not available():
+        return Graph()
+    pages = []
+    for n in sorted({n for _, n in _asserted(graph)}):
+        read, admitted, refused = read_page(pdf_path, n), {}, 0
+        if read.no_panel is None:
+            with pdfplumber.open(pdf_path) as pdf:
+                admitted, refused = admitted_cells(graph, n, pdf.pages[n].chars)
+        pages.append((read, admitted, refused))
+    return derive(graph, evidence(graph, pages, doc_uri))

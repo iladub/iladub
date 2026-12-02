@@ -1,0 +1,57 @@
+# reading-panel-counts.rq — one tab:PanelRecord per page the panel was asked about (spec
+# 2026-11-30-reader-panel-design.md § 5.2, § 15.2 item 9).
+#
+# GATE (CLAUDE.md § 8): AXIOM, derivation form, over the transient panel evidence alone
+# (urn:iladub:panel:). No tuned constant: "more than one" is what split and merged mean.
+#
+# OPEN WORLD, evidence-positive. A record is minted from a PRESENT page fact. A page with a reason
+# carries the reason and NO count: with no ev:refused, the BINDs below raise and stay unbound, so a
+# page that was not compared can never read as "0 split, 0 merged".
+#
+# splitCells: distinct iladub cells meeting two or more reader cells of ONE reader table.
+# mergedCells: distinct iladub cells met by a reader cell that meets two or more. A meeting is one
+# (reader cell, iladub cell) pair and a reader cell is one (row, column) of one table, so both are
+# GROUP BYs over meetings, closed within one reader table (§ 15.2 item 15).
+#
+# Pinned by tests/etkl/test_panel_queries.py.
+#
+# © 2026 François Rosselet · CC-BY-4.0
+
+PREFIX tab: <https://w3id.org/iladub/tab#>
+PREFIX ev: <urn:iladub:panel:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+CONSTRUCT {
+  ?page rdf:type tab:PanelRecord ;
+        tab:onPage ?index ;
+        tab:noPanelReason ?reason ;
+        tab:refusedCells ?refused ;
+        tab:splitCells ?split ;
+        tab:mergedCells ?merged .
+  ?agent rdf:type prov:SoftwareAgent ;
+         tab:readerName ?name ;
+         tab:readerVersion ?version .
+}
+WHERE {
+  ?page rdf:type ev:Page ; ev:pageIndex ?index ; ev:reader ?agent .
+  ?agent ev:name ?name .
+  OPTIONAL { ?agent ev:version ?version }
+  OPTIONAL { ?page ev:noPanelReason ?reason }
+  OPTIONAL { ?page ev:refused ?refused }
+  OPTIONAL {
+    SELECT ?page (COUNT(DISTINCT ?cell) AS ?splitN) WHERE {
+      { SELECT ?page ?rt ?cell WHERE {
+          ?m ev:page ?page ; ev:readerTable ?rt ; ev:cell ?cell .
+        } GROUP BY ?page ?rt ?cell HAVING (COUNT(?m) > 1) }
+    } GROUP BY ?page }
+  OPTIONAL {
+    SELECT ?page (COUNT(DISTINCT ?cell) AS ?mergedN) WHERE {
+      { SELECT ?page ?row ?col WHERE {
+          ?m ev:page ?page ; ev:readerRow ?row ; ev:readerColumn ?col .
+        } GROUP BY ?page ?row ?col HAVING (COUNT(?m) > 1) }
+      ?m ev:page ?page ; ev:readerRow ?row ; ev:readerColumn ?col ; ev:cell ?cell .
+    } GROUP BY ?page }
+  BIND(IF(BOUND(?refused), COALESCE(?splitN, 0), ?refused) AS ?split)
+  BIND(IF(BOUND(?refused), COALESCE(?mergedN, 0), ?refused) AS ?merged)
+}

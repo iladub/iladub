@@ -1,0 +1,105 @@
+@prefix tab:     <https://w3id.org/iladub/tab#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix vann:    <http://purl.org/vocab/vann/> .
+
+<https://w3id.org/iladub/tab-panel> a owl:Ontology ;
+    dcterms:title "tab-panel — where an independent reader groups the cells differently"@en ;
+    dcterms:description """The record a panel of independent readers leaves on an asserted table.
+A reading disagreement is a PROPOSITION: it points at a block and shows how another reader groups
+its cells. It withdraws nothing, and agreement is never stored."""@en ;
+    dcterms:creator "François Rosselet" ;
+    dcterms:created "2026-12-02"^^xsd:date ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    owl:versionInfo "0.1.0" ;
+    rdfs:seeAlso <https://w3id.org/iladub/tab> ;
+    vann:preferredNamespacePrefix "tab" ;
+    vann:preferredNamespaceUri "https://w3id.org/iladub/tab#" .
+
+# --- the flag -------------------------------------------------------------------
+
+tab:ReadingDisagreement a owl:Class ; rdfs:label "Reading disagreement"@en ;
+    rdfs:comment """An open flag: one reader groups the shared cells of one asserted table
+differently, on one axis. It says which block is contested, never which cell moved, which would be
+a vote. A permutation of whole blocks is the same grouping and raises none."""@en .
+
+tab:SplitDisagreement a owl:Class ; rdfs:subClassOf tab:ReadingDisagreement ;
+    rdfs:label "Split disagreement"@en ;
+    rdfs:comment "One asserted column or row whose shared cells lie in two or more blocks of one reader table."@en .
+
+tab:JoinDisagreement a owl:Class ; rdfs:subClassOf tab:ReadingDisagreement ;
+    rdfs:label "Join disagreement"@en ;
+    rdfs:comment "One reader column or row holding shared cells of two or more blocks of one asserted table."@en .
+
+tab:disagreementAxis a owl:DatatypeProperty ; rdfs:label "disagreement axis"@en ;
+    rdfs:domain tab:ReadingDisagreement ; rdfs:range xsd:string ;
+    rdfs:comment """The axis of the contested blocks: "column" or "row"."""@en .
+
+tab:contestsBlock a owl:ObjectProperty ; rdfs:label "contests block"@en ;
+    rdfs:domain tab:ReadingDisagreement ; rdfs:range [ a owl:Class ; owl:unionOf ( tab:Column tab:LeafRow ) ] ;
+    rdfs:comment """An asserted column or row the flag contests: one for a split, two or more for a join."""@en .
+
+tab:inReaderTable a owl:ObjectProperty ; rdfs:label "in reader table"@en ;
+    rdfs:domain tab:ReadingDisagreement ; rdfs:range rdfs:Resource ;
+    rdfs:comment """The reader's table the comparison was made in. Comparison never crosses reader tables. Its IRI is a name only: the reader's table is not an asserted tab:Table."""@en .
+
+tab:contestedIn a owl:ObjectProperty ; rdfs:label "contested in"@en ;
+    rdfs:domain tab:ReadingDisagreement ; rdfs:range [ a owl:Class ; owl:unionOf ( tab:Table tab:DataGrid ) ] ;
+    rdfs:comment """The asserted table, or data grid, that holds the contested blocks."""@en .
+
+tab:hasReadingPart a owl:ObjectProperty ; rdfs:label "has reading part"@en ;
+    rdfs:domain tab:ReadingDisagreement ; rdfs:range tab:ReadingPart ;
+    rdfs:comment """One group of the flag's cells. A flag has two or more."""@en .
+
+# --- its parts ------------------------------------------------------------------
+
+tab:ReadingPart a owl:Class ; rdfs:label "Reading part"@en ;
+    rdfs:comment "One (reader block, asserted block) pair of a flag, with the shared cells lying in both."@en .
+
+tab:partReaderBlock a owl:ObjectProperty ; rdfs:label "part reader block"@en ;
+    rdfs:domain tab:ReadingPart ; rdfs:range rdfs:Resource ;
+    rdfs:comment """The reader's column or row. Its IRI is a name only: it is not an asserted block."""@en .
+
+tab:partBlock a owl:ObjectProperty ; rdfs:label "part block"@en ;
+    rdfs:domain tab:ReadingPart ; rdfs:range [ a owl:Class ; owl:unionOf ( tab:Column tab:LeafRow ) ] ;
+    rdfs:comment """The asserted column or row of this part."""@en .
+
+tab:partCell a owl:ObjectProperty ; rdfs:label "part cell"@en ;
+    rdfs:domain tab:ReadingPart ; rdfs:range tab:Cell ;
+    rdfs:comment """A shared cell of this part: the reader and the asserted table hold exactly the same glyphs in it."""@en .
+
+# --- the page record ------------------------------------------------------------
+
+tab:PanelRecord a owl:Class ; rdfs:subClassOf tab:PageLocated ; rdfs:label "Panel record"@en ;
+    rdfs:comment """What the panel did on one page: a reason it made no comparison, or three counts
+of the cells left out of it. Cells left out are counted, never read as agreement."""@en .
+
+tab:noPanelReason a owl:DatatypeProperty ; rdfs:label "no-panel reason"@en ;
+    rdfs:domain tab:PanelRecord ; rdfs:range xsd:string ;
+    rdfs:comment """Why no comparison was made on this page. A record with a reason carries no counts and no flag derives from it."""@en .
+
+tab:refusedCells a owl:DatatypeProperty ; rdfs:label "refused cells"@en ;
+    rdfs:domain tab:PanelRecord ; rdfs:range xsd:integer ;
+    rdfs:comment """How many asserted cells of the page were refused: their glyphs do not reproduce their text, or another asserted cell claims one."""@en .
+
+tab:splitCells a owl:DatatypeProperty ; rdfs:label "split cells"@en ;
+    rdfs:domain tab:PanelRecord ; rdfs:range xsd:integer ;
+    rdfs:comment """How many asserted cells meet two or more cells of one reader table."""@en .
+
+tab:mergedCells a owl:DatatypeProperty ; rdfs:label "merged cells"@en ;
+    rdfs:domain tab:PanelRecord ; rdfs:range xsd:integer ;
+    rdfs:comment """How many asserted cells are met by a reader cell that meets two or more."""@en .
+
+# --- the reader -----------------------------------------------------------------
+
+tab:readerName a owl:DatatypeProperty ; rdfs:label "reader name"@en ;
+    rdfs:domain prov:SoftwareAgent ; rdfs:range xsd:string ;
+    rdfs:comment """The reader's name, with the mode it ran in."""@en .
+
+tab:readerVersion a owl:DatatypeProperty ; rdfs:label "reader version"@en ;
+    rdfs:domain prov:SoftwareAgent ; rdfs:range xsd:string ;
+    rdfs:comment """The version of the installed reader."""@en .
