@@ -7,6 +7,7 @@ independent readers whose disagreement flags a cell for the oracles.
 
 **Status:** DRAFT, folded 2026-12-02. §§ 1–9 are the settled design. §§ 10–14 are its evidence and
 rulings, cited from here and not amended; where a question there conflicts with §§ 1–9, §§ 1–9 win.
+§ 15 (adversarial review, M8–M10) **overrides §§ 5–6 and 9** where it says so.
 
 Author: François Rosselet. Licence: CC-BY-4.0.
 
@@ -467,3 +468,79 @@ as § 10 item 3 proposes, and 818 camelot merges (737 on fed) may hide real disa
 2. The panel is **camelot-stream only**; both pdfplumber strategies are dropped.
 3. This loop ships **open flags only**. § 10.1's withdrawal waits for an oracle with a customer.
 4. PR #393 is merged to `main`.
+
+## 15. Adversarial review, and M8–M10 measured (2026-12-02)
+
+An independent reviewer attacked §§ 1–9 (4 single-document compiles, 2 simulations); findings marked
+(R) are its own and were not re-run here. The resolutions are this session's and are recorded only here. The plan
+cites § 15 wherever it overrides.
+
+### 15.1 Measurements
+
+- **M8, the seam exists.** In `document.compile_document`, after
+  `graph += interpret.run(STACKED_GRIDS_RQ, graph)` and before its `_seal` call. The function has
+  one `return DocumentReport`, and the adoption loop has finished. `compile_tables` is reached up to
+  three ways per document (R) and must not carry the hook.
+- **M9, no reusable name.** A grep of `tab.ttl` for disagree/contest/alternative/reading finds no
+  class for a second reader's reading. `tab:licenceRefused` is the precedent for recording a
+  refusal rather than dropping it.
+- **M10, cheap if the query aggregates.** camelot 2.2.0 under Python 3.12 gives output equal to the
+  3.13 dumps on 11 of 11 documents, at 1.8 s or less per document plus a 0.8 s import. In a SPARQL
+  prototype (`GROUP BY` block, `HAVING COUNT(DISTINCT reader block) > 1`), each query takes 0.4 s or
+  less on every document; graincorp-stem has 4,330 observations. A **self-join form takes 74.6 s**
+  there. The size-bearing test must refuse the self-join.
+- **The scope of "one-to-one" decides F4.** camelot's tables on one page **overlap**: 382 fed, 247
+  who-covid, 29 cbh and 2 arxiv cells lie in more than one. Judged page-wide, the corpus yields
+  **4** blocks (cbh and fed lost). Judged per reader table, it yields **7**, § 14.2's set.
+
+### 15.2 Resolutions that override §§ 5–6
+
+1. **One-to-one is judged within one reader table** (§ 5.2), not page-wide. (The reviewer proposed
+   page-wide; 15.1 refutes it.) Within that table a reader cell meeting cells of two iladub tables
+   is `merged`.
+2. **A shared cell has equal glyph sets** (§ 5.2), not "shares a glyph". Otherwise a reader that
+   splits a cell in two and drops one piece turns absence into a flag (R). Measured: the same 7
+   blocks; 4 cells leave the comparison (bfs 1, who-wfa 3).
+3. **The counting unit** (§ 5.3): a *split* is one (iladub block, reader table); a *joined* is one
+   (reader block, iladub table), naming every iladub block it joins. F4's seven are 6 splits and 1
+   join: splits cbh `table10-c1`, `table10-c6`; fed `p8-datagrid-c0`; ons `p7-datagrid-c0`,
+   `p8-datagrid-c0`; arxiv `p10#ttable13-r1`; join arxiv `p10#ttable13` reader column 0.
+4. **F1**: a k-of-n swap yields two splits and two joins; the *union* of the blocks they name is
+   exactly the two columns. Both columns are filled on at least one swapped and one unswapped row.
+   Silence needs every voting row swapped, header included.
+5. **F2**: the shifted run must end on an empty destination or past the last row. Landing on an
+   occupied cell merges and excludes both, and for k = 1 that yields **nothing** (R): pinned as a blind
+   spot. The test states its expected rows explicitly.
+6. **F3**: the deleted cell must be one-to-one before deletion, and is paired with the
+   split-then-drop plant of item 2.
+7. **F5** cannot use `verify`, which compares `inputs.json` too (R). It runs
+   `corpus_verdict_snapshot.py --pdf` per document without the extra, against the eleven document
+   files at the base commit.
+8. **F6** compares two live compiles (a snapshot holds only a hash). The panel's triples are those
+   reachable under one IRI prefix, fixed in the plan.
+9. **Carrier of "recorded"** (§ 5.2): per page, one no-panel record in the graph, with its reason.
+   Refused, split and merged cells are *counts* on that page's record, not per-cell triples.
+10. **SHACL** (§ 5.4): "changes no assertion" is F6 only, since no shape compares two graphs. The
+    flag is never typed `iladub:CandidateConcept`, which would move `etkl:membraneHealth` (R).
+    "Never a GroundedNode" ships with a planted negative.
+11. **The shape must run.** `_legs_for_document` runs the tab leg only on `recognized` or
+    `section_facts`. The plan makes a document with panel triples open the leg that holds the shape,
+    and re-measures the cost (R74's note: 41 s on the stem).
+12. **Asserted cell**: the object of `tab:hasCell` or `tab:hasDataCell`, with `tab:hasBBox` and
+    `tab:onPage`. cbh's 5 `tab:PrintedTotal` have neither link, and are out (873, not 878).
+13. **A reader failure is no panel**, never an aborted compile: raising, no table, or an incomplete
+    bijection.
+14. **camelot-py and playa-pdf are pinned exactly**, because § 11.2 calls camelot internals.
+15. **§ 5.1**: deriving shared/split/merged is AXIOM, closed within one reader table.
+16. **Blind spots** (§ 5.3), added: a column error among row labels, which have no column block
+    (76 of apple's 93 labels) (R); and item 5's.
+
+### 15.3 For the owner, and unverified
+
+- **`panel` + `ocr` in one environment** (R): `ocr`'s rapidocr needs `opencv-python` and camelot
+  needs `opencv-python-headless`; both ship `cv2`. Untested together. The baseline needs `panel`,
+  so this decides whether the maintainer's `.venv` can regenerate. MEASURE in the plan's first task.
+- **CI blast radius**: 52 test files without `mark.corpus` call a compile entry point (R). Which
+  pins move when CI installs the extra was counted, not run.
+- The prototype read the 2026-12-02 dumps of `e621b84c`, not a fresh compile. Its scripts
+  (`m10.py`, `m10b.py`, `m10c.py`) are uncommitted scratch.
