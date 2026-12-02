@@ -31,7 +31,7 @@ ARXIV, CBH, FED, ONS, APPLE, BFS = (
     "ons-index-of-services-2026-02", "apple-fy2026q3-statements", "bfs-population-bilan-2023")
 
 # § 15.2 item 3, with the full IRIs. A split is named by its contested block, a join by the asserted
-# table and the reader column that joins it.
+# table, the blocks joined and the reader column that joins them.
 FLAGS = {
     (CBH, "split", f"{_DOC}/p0#table10-c1"),
     (CBH, "split", f"{_DOC}/p0#table10-c6"),
@@ -39,7 +39,8 @@ FLAGS = {
     (ONS, "split", f"{_DOC}/p7/adopt#p7-datagrid-c0"),
     (ONS, "split", f"{_DOC}/p8/adopt#p8-datagrid-c0"),
     (ARXIV, "split", f"{_DOC}/p10#ttable13-r1"),
-    (ARXIV, "join", f"{_DOC}/p10#ttable13", f"{PANEL}p10/t0/c0"),
+    (ARXIV, "join", f"{_DOC}/p10#ttable13", f"{_DOC}/p10#ttable13-c1", f"{_DOC}/p10#ttable13-c2",
+     f"{PANEL}p10/t0/c0"),
 }
 
 pytestmark = pytest.mark.corpus
@@ -80,8 +81,8 @@ def _split(graph):
 def _form(graph):
     """The graph up to blank-node names: its ground triples, and how often each blank node's own
     triples occur. Equal forms are isomorphic graphs because no triple here joins two blank nodes.
-    `rdflib.compare.isomorphic`, which needs no such premise, did not finish ten documents of this size
-    in seven minutes."""
+    `rdflib.compare.isomorphic`, which needs no such premise, had not finished the saved graphs after
+    seven minutes (two such runs side by side)."""
     ground, around = set(), defaultdict(set)
     for s, p, o in graph:
         assert not (isinstance(s, BNode) and isinstance(o, BNode))
@@ -95,14 +96,15 @@ def _form(graph):
 
 
 def _name(graph, flag):
-    """What § 15.2 item 3 names a flag by: (class, contested block) or (class, asserted table, reader
-    block). A list, so a flag with two of either is not hidden."""
+    """What § 15.2 item 3 names a flag by: (class, contested block) or (class, asserted table,
+    contested blocks, reader block). Every value of each, so a flag with two is not hidden."""
     if (flag, RDF.type, TAB.SplitDisagreement) in graph:
         return ("split", *sorted(map(str, graph.objects(flag, TAB.contestsBlock))))
     assert (flag, RDF.type, TAB.JoinDisagreement) in graph
     readers = {r for part in graph.objects(flag, TAB.hasReadingPart)
                for r in graph.objects(part, TAB.partReaderBlock)}
-    return ("join", *sorted(map(str, graph.objects(flag, TAB.contestedIn))), *sorted(map(str, readers)))
+    return ("join", *sorted(map(str, graph.objects(flag, TAB.contestedIn))),
+            *sorted(map(str, graph.objects(flag, TAB.contestsBlock))), *sorted(map(str, readers)))
 
 
 def _flags(corpus):
