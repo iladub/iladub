@@ -544,3 +544,51 @@ cites § 15 wherever it overrides.
   pins move when CI installs the extra was counted, not run.
 - The prototype read the 2026-12-02 dumps of `e621b84c`, not a fresh compile. Its scripts
   (`m10.py`, `m10b.py`, `m10c.py`) are uncommitted scratch.
+
+## 16. Execution (2026-12-02)
+
+Eight commits, `b08d7439`..`6598b7bf`, then the baseline. Each task was reviewed separately, and
+the whole branch once. No review left a Critical or Important finding open.
+
+### 16.1 Results
+
+- **F4:** across the eleven documents the flags are exactly § 15.2 item 3's, 6 splits and 1 join.
+- **F5:** in a venv without the panel's three distributions, 11 of 11 snapshots are byte-equal to
+  `47517fef`'s, run at `b691209e`. Later commits touch no compile input.
+- **F6:** on 11 of 11 documents the panel's triples are the only difference. F6 compares ground triples plus the multiset of each blank node's
+  triples, because rdflib's `isomorphic` had not finished. The test asserts the premise (no blank
+  node links to another).
+- Asserted cells: 9,382. Refused: apple 6, bfs 2, none elsewhere; cbh compares 873.
+- Splits and merges: 119 and 565 distinct cells, against § 14.2's 126 and 818. The units differ: § 14.2
+  counts (cell, reader table) incidences. Whether that is the whole difference was not re-run (R361).
+- **Cost:** the panel takes 7.1 s on graincorp-stem (8.9 s in an earlier run), 6.5 s on caltrain and
+  5.0 s on fed, and 1.5–4.7 s on the others. The dec leg is unchanged at about 2 s on the stem.
+- **CI pins:** one pin moved, by exactly 8 panel triples.
+- **Baseline:** regenerated; each of the eleven snapshots moves in `graph_triples` and `graph_sha256`
+  only, gaining 8 (graincorp-capacity) to 126 (ons) triples. Every score is unchanged.
+
+### 16.2 Deviations and corrections
+
+1. **§ 11.2 is wrong on "(-1, -1)".** camelot 2.2.0 returns `[]` or `(row, -1)`. Any -1 is outside.
+2. **A tied nearest glyph refuses the page**, since the result would otherwise depend on list order.
+3. **§ 14's "every page with a table except arxiv p3" is imprecise.** arxiv p3 and p12–p14
+   (zero-based) are incomplete bijections but hold no asserted cell, so no record is minted. No record
+   in the corpus carries a no-panel reason. The plan's arxiv p3 test was replaced by the reader's own
+   result on that page plus arxiv's exact record pages.
+4. **A third query**, `reading-observations.rq`, derives the shared-cell observations once; they are
+   transient. The plan had two queries, with the rule pasted four times.
+5. **A split's IRI also hashes its iladub table.** Otherwise a block in two tables would mint one flag
+   that the membrane refuses, and a flag may not change a verdict.
+6. Seven of the eight panel rows left the vacuity registry. `JoinDisagreementShape` stays: the only
+   join is in a held-out document.
+
+### 16.3 Left as is
+
+- A block IRI used as both column and row would give one flag two axes, and be refused. No known
+  producer mints one.
+- A flagless page record does not name its reader. A second reader would need it.
+- `release.yml` installs without the panel, so the panel tests skip there.
+- `read_page` is guarded; a malformed asserted cell (no bbox coordinates, non-integer page) raises
+  out of the compile. The review judged it a producer bug.
+- The corpus test edited in `6598b7bf` ran on saved graphs; its full run on real compiles (17 passed)
+  was on the commit before it.
