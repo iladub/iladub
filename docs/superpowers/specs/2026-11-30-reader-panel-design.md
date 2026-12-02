@@ -415,3 +415,77 @@ was added.
   only if re-deriving its glyphs from `tab:hasBBox` reproduces its text exactly. A cell that fails
   gets no panel and is recorded as such, not as agreement. No exception rule. On the four 06 pages,
   that refuses apple's 6 `$` DataGrid cells.
+
+## 14. M3, M4, M5 and M6 measured (2026-12-02), and § 5.3's definition refuted
+
+All eleven baseline documents were compiled serially from PR #393's tree (`e621b84c`), offline. The
+readers ran in the § 11 scratch venv. The join is § 11.1 on the reader side and § 13.1 on iladub's
+(glyph centre in `tab:hasBBox`; non-whitespace character **multiset** equal to the text; a glyph
+claimed by two cells refuses both). Scripts: scratchpad `dump.py`, `readers.py`, `m3b.py` (not
+committed; this section is the record). Multiset rather than reading order, because M7's
+reading-order sort rounds `top`, which is a tolerance.
+
+**iladub side:** 9,382 cells, 9,374 admitted, 8 refused (apple 6, bfs 2). **camelot side:** the
+bijection completes on every page with a table except arxiv p3 (2,106 of 2,107), which gets no panel.
+
+### 14.1 The definition in § 5.3 flags the wrong cells
+
+The relation is symmetric: moving c away from d flags d too. So F1's "exactly the swapped cells"
+cannot hold. **Positive control:** swapping camelot's two fullest columns on three mid-table rows of
+each table flags 49 cbh cells where a greedy matching finds 9 displaced (fed: 425 against 65), and a
+row shift is caught on all four documents tried. The instrument therefore sees disagreements, and
+the per-cell count measures column height, not error. Saying *which* cell moved needs the majority
+of its column, which is a vote (§ 2 non-goal). A swap over every row of both columns, header
+included, is the same partition and is invisible to this comparison by construction.
+
+### 14.2 M3 and M4: flags over the corpus
+
+"Cells" is § 5.3's count; "blocks" is the number of contested iladub columns or rows (split across
+reader blocks) plus reader blocks joining several of iladub's.
+
+| reader | shared cells | split / merged (excluded) | cells flagged | blocks | documents |
+|---|---|---|---|---|---|
+| camelot-stream | 9,098 | 126 / 818 | 92 | 7 | cbh, fed, ons, arxiv |
+| pdfplumber lines | 4,036 | 9 / 3,734 | 350 | 11 | caltrain, who-covid |
+| pdfplumber text | 7,377 | 1,519 / 466 | 157 | 8 | cbh, ons, arxiv, who-covid |
+
+**M3 passes:** no reader is near the thousands. Adjudicated (the page was rendered for ons p8; the
+rest are read from the flag listing and have no publisher truth):
+
+| locus | reader | who is wrong |
+|---|---|---|
+| ons p7 and p8, stub column | camelot, pdfplumber text | **iladub.** Year and Month are two columns on the page; iladub asserts one, and holds `2024 Dec` as one cell. Two blocks |
+| arxiv p10, `ttable13` | camelot, pdfplumber text | **iladub.** A table asserted over a bibliography entry. Two blocks |
+| cbh `table10` WHEAT and TOTAL headers | camelot (TOTAL: text too) | camelot. The header lands one column right of its 4 values. 2 × 4 = 06's eight H_COL_ERRORs: **F4 holds** |
+| fed p8, stub | camelot | camelot, probably: an indented label split off |
+| caltrain "Train No." (4 pages) | lines | pdfplumber, probably: the corner header has its own ruled box |
+| who-covid p2 (7 columns, alternating rows) | lines | pdfplumber: rows alternate between two column indices |
+| who-covid p2 Deaths header | text | pdfplumber, probably |
+
+**M4/M6:** iladub ↔ pdfplumber flags are not zero, but every locus where iladub is wrong is already
+found by camelot, and the lines strategy finds none. **No pdfplumber strategy adds a locus.**
+
+### 14.3 M5: which flags an existing oracle can dispose
+
+**None, on the evidence so far.** No flagged locus is a band or section caption, so O1/O2 have no
+subject. Whether `oracle.round_trip` can rule on one column was **not** measured. An ons column
+conflation would have to round-trip wrongly to be caught, and it did not stop the compile.
+§ 10.1's withdraw-only machinery would ship with no customer.
+
+### 14.4 What asserted header cells carry
+
+A `tab:LabelCell` has no `tab:atColumn`/`tab:atRow` (apple 93 of 93, who-wfa 118 of 118). It
+reaches its column through `tab:HeaderNode` (`tab:hasLabel`, `tab:coversColumn`/`tab:coversRow`).
+§ 12.2's "both paths" claim holds for entry cells only. The runs above place a header in a block
+when its node covers exactly one; a spanning header votes in none.
+
+### 14.5 For the owner
+
+1. **Flag unit:** one flag per contested block and reader, carrying the parts, instead of per cell.
+2. **Drop pdfplumber** from the panel (the owner named both readers on 2026-11-30).
+3. **Disposal:** ship flags as open propositions only, and build withdrawal when an oracle exists.
+
+**Unverified:** "probably" rows above; whether ons p7's conflation shows on the rendered page;
+"MISSED" errors, i.e. iladub grouping errors no reader flags (no truth for most documents), so
+this measures precision of pointing and says nothing about recall. Split/merged cells were excluded
+as § 10 item 3 proposes, and 818 camelot merges (737 on fed) may hide real disagreement.
