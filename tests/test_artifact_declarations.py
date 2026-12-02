@@ -341,8 +341,11 @@ def test_the_membrane_binds_one_focus_node_per_artifact():
     # `vocab/ontology/tab-panel.ttl` — and the `.rq` population is **64** —
     # `vocab/queries/reading-disagreements.rq` and `vocab/queries/reading-panel-counts.rq`. Both
     # measured as a SET against `d50a65ab` after `git add`: added = exactly those, removed = none.
+    # RE-MEASURED 2026-12-02 (reader panel Task 3, review fix): the `.rq` population is **65** —
+    # `vocab/queries/reading-observations.rq`. Measured as a SET against `89c044d4`: added = exactly
+    # that file, removed = none. The `.ttl` population does not move.
     assert len(vocab_nodes) == len(artifact_files()) == 257
-    assert len(query_nodes) == len(query_files()) == 64
+    assert len(query_nodes) == len(query_files()) == 65
 
 
 def test_a_ttl_naming_an_undeclared_term_is_refused():

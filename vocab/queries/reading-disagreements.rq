@@ -1,35 +1,23 @@
 # reading-disagreements.rq — the blocks an independent reader splits or joins (spec
 # 2026-11-30-reader-panel-design.md §§ 5.3-5.4 as overridden by § 15.2 items 1-3).
 #
-# GATE (CLAUDE.md § 8): AXIOM, derivation form. Which blocks the reader groups differently is
-# declarative over present facts: the asserted tab: graph and the transient panel evidence
-# (urn:iladub:panel:, minted by panel.evidence). No geometry, no tuned constant: the comparisons
-# are equality, and "two or more" is what SPLIT and JOIN mean.
+# GATE (CLAUDE.md § 8): AXIOM, derivation form, over the transient observations of
+# reading-observations.rq and the page facts of panel.evidence (both urn:iladub:panel:). What is a
+# shared cell, and which block it lies in, is that query's; this one says which blocks the reader
+# groups differently. No tuned constant: "more than one" is what SPLIT and JOIN mean.
 #
-# OPEN WORLD, evidence-positive. A flag needs two PRESENT shared cells. A cell the reader lacks
-# mints no meeting, so absence never flags. The aggregates and the NOT EXISTS close only within one
-# (iladub table, reader table) pair.
+# OPEN WORLD, evidence-positive. A flag needs two PRESENT observations, so absence never flags. The
+# aggregates close only within one (iladub table, reader table) pair, which a flag's IRI names.
 #
-# SHARED CELL: a meeting whose three counts are one term. common = |A n B|, so
-# common = |A| = |B| holds exactly when A = B (item 2).
+# UNIT (item 3). Split: one (iladub block, iladub table, reader table), in two or more reader blocks.
+# Join: one (reader block, iladub table), holding two or more iladub blocks and naming every one.
 #
-# BLOCK of a shared cell, per axis: an entry cell's tab:atColumn / tab:atRow (first UNION arm); a
-# LABEL cell's is the one block the HeaderNodes of its table cover for it, and a label covering
-# several belongs to none (second arm). The explicit tab:LabelCell type matters: a derived row
-# group's tab:hasLabel is an EntryCell (tab.ttl), whose row is its own tab:atRow.
-#
-# UNIT (item 3). Split: one (iladub block, reader table). Join: one (reader block, iladub table),
-# naming every iladub block joined. Column blocks and row blocks are different IRIs; ?axis rides
-# along in the key.
-#
-# COST. Each observation sub-SELECT is one scan of the meetings, reduced to DISTINCT rows before any
-# join; counting is GROUP BY, so no observation is joined with another. The one join is contested
-# keys x observations: rdflib evaluates it non-lazily, as a nested loop, so cost grows with the
-# number of CONTESTED blocks, not with the square of the cells. Pinned by test_cost_is_not_quadratic.
-# The meeting triples are repeated inside both UNION arms on purpose: a Join nested in a Join loses
-# rdflib's lazy flag (algebra.analyse), which would make meetings x cells a nested loop.
-#
-# IRIs extend the reader's own IRI, under {doc}/panel/; strings are written, never read to decide.
+# COST: NEAR-LINEAR IN OBSERVATIONS. Counting is GROUP BY, and no observation is joined with another:
+# a contested flag fetches its own observations by index. The fetches are OPTIONAL although every
+# contested flag has observations: rdflib evaluates OPTIONAL per left row with the row bound, where
+# a Join under a UNION is a nested loop over all of them, and one merged BGP would be reordered away
+# from the bound ?flag. The solutions are those of the plain join. Pinned by
+# test_cost_is_not_quadratic.
 #
 # Pinned by tests/etkl/test_panel_queries.py.
 #
@@ -57,103 +45,23 @@ CONSTRUCT {
 WHERE {
   # 1. SPLIT: one iladub block, shared cells in two or more reader blocks of one reader table.
   {
-    { SELECT ?axis ?table ?block ?rt WHERE {
-      { SELECT DISTINCT ?axis ?table ?block ?rt ?rb ?cell ?page WHERE {
-          VALUES (?axis ?at ?covers ?readerAxis) {
-            ("column" tab:atColumn tab:coversColumn ev:readerColumn)
-            ("row"    tab:atRow    tab:coversRow    ev:readerRow) }
-          {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell ?at ?block .
-            ?table tab:hasCell|tab:hasDataCell ?cell .
-          } UNION {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell rdf:type tab:LabelCell .
-            ?node tab:hasLabel ?cell ; ?covers ?block .
-            ?table tab:hasHeaderNode ?node ; tab:hasCell|tab:hasDataCell ?cell .
-            FILTER NOT EXISTS {
-              ?other tab:hasLabel ?cell ; ?covers ?block2 .
-              ?table tab:hasHeaderNode ?other .
-              FILTER(?block2 != ?block) }
-          }
-        } }
-      } GROUP BY ?axis ?table ?block ?rt HAVING (COUNT(DISTINCT ?rb) > 1) }
-      { SELECT DISTINCT ?axis ?table ?block ?rt ?rb ?cell ?page WHERE {
-          VALUES (?axis ?at ?covers ?readerAxis) {
-            ("column" tab:atColumn tab:coversColumn ev:readerColumn)
-            ("row"    tab:atRow    tab:coversRow    ev:readerRow) }
-          {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell ?at ?block .
-            ?table tab:hasCell|tab:hasDataCell ?cell .
-          } UNION {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell rdf:type tab:LabelCell .
-            ?node tab:hasLabel ?cell ; ?covers ?block .
-            ?table tab:hasHeaderNode ?node ; tab:hasCell|tab:hasDataCell ?cell .
-            FILTER NOT EXISTS {
-              ?other tab:hasLabel ?cell ; ?covers ?block2 .
-              ?table tab:hasHeaderNode ?other .
-              FILTER(?block2 != ?block) }
-          }
-        } }
+    { SELECT ?flag WHERE {
+        ?vote ev:splitFlag ?flag ; ev:readerBlock ?side .
+      } GROUP BY ?flag HAVING (COUNT(DISTINCT ?side) > 1) }
+    OPTIONAL { ?obs ev:splitFlag ?flag }
     BIND(tab:SplitDisagreement AS ?kind)
-    BIND(IRI(CONCAT(STR(?rt), "/split/", SHA1(STR(?block)))) AS ?flag)
   }
   UNION
   # 2. JOIN: one reader block holding shared cells of two or more blocks of one iladub table.
   {
-    { SELECT ?axis ?table ?rt ?rb WHERE {
-      { SELECT DISTINCT ?axis ?table ?block ?rt ?rb ?cell ?page WHERE {
-          VALUES (?axis ?at ?covers ?readerAxis) {
-            ("column" tab:atColumn tab:coversColumn ev:readerColumn)
-            ("row"    tab:atRow    tab:coversRow    ev:readerRow) }
-          {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell ?at ?block .
-            ?table tab:hasCell|tab:hasDataCell ?cell .
-          } UNION {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell rdf:type tab:LabelCell .
-            ?node tab:hasLabel ?cell ; ?covers ?block .
-            ?table tab:hasHeaderNode ?node ; tab:hasCell|tab:hasDataCell ?cell .
-            FILTER NOT EXISTS {
-              ?other tab:hasLabel ?cell ; ?covers ?block2 .
-              ?table tab:hasHeaderNode ?other .
-              FILTER(?block2 != ?block) }
-          }
-        } }
-      } GROUP BY ?axis ?table ?rt ?rb HAVING (COUNT(DISTINCT ?block) > 1) }
-      { SELECT DISTINCT ?axis ?table ?block ?rt ?rb ?cell ?page WHERE {
-          VALUES (?axis ?at ?covers ?readerAxis) {
-            ("column" tab:atColumn tab:coversColumn ev:readerColumn)
-            ("row"    tab:atRow    tab:coversRow    ev:readerRow) }
-          {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell ?at ?block .
-            ?table tab:hasCell|tab:hasDataCell ?cell .
-          } UNION {
-            ?m ev:cell ?cell ; ev:readerTable ?rt ; ev:page ?page ; ?readerAxis ?rb ;
-               ev:common ?n ; ev:readerSize ?n ; ev:assertedSize ?n .
-            ?cell rdf:type tab:LabelCell .
-            ?node tab:hasLabel ?cell ; ?covers ?block .
-            ?table tab:hasHeaderNode ?node ; tab:hasCell|tab:hasDataCell ?cell .
-            FILTER NOT EXISTS {
-              ?other tab:hasLabel ?cell ; ?covers ?block2 .
-              ?table tab:hasHeaderNode ?other .
-              FILTER(?block2 != ?block) }
-          }
-        } }
+    { SELECT ?flag WHERE {
+        ?vote ev:joinFlag ?flag ; ev:block ?side .
+      } GROUP BY ?flag HAVING (COUNT(DISTINCT ?side) > 1) }
+    OPTIONAL { ?obs ev:joinFlag ?flag }
     BIND(tab:JoinDisagreement AS ?kind)
-    BIND(IRI(CONCAT(STR(?rb), "/join/", SHA1(STR(?table)))) AS ?flag)
   }
-  ?page ev:reader ?agent .
+  OPTIONAL { ?obs ev:axis ?axis ; ev:inTable ?table ; ev:block ?block ; ev:readerTable ?rt ;
+                  ev:readerBlock ?rb ; ev:cell ?cell ; ev:page ?page . }
+  OPTIONAL { ?page ev:reader ?agent }
   BIND(IRI(CONCAT(STR(?flag), "/", SHA1(CONCAT(STR(?rb), " ", STR(?block))))) AS ?part)
 }

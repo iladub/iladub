@@ -15,7 +15,7 @@ Gate classification (CLAUDE.md § 8): PROCEDURAL, and irreducible on both halves
   are engine glue, sequencing the extraction and invoking a SPARQL engine.
 
 Whether the reader SPLITS or JOINS a block is a derivation (AXIOM,
-`vocab/queries/reading-disagreements.rq`) and is not decided here.
+`vocab/queries/reading-{observations,disagreements}.rq`) and is not decided here.
 
 One index space: `ReaderTable.cells` and `admitted_cells` both hold indices into
 `page_glyphs(page)` — the page's non-whitespace glyphs in pdfplumber's order.
@@ -43,6 +43,7 @@ EV = Namespace("urn:iladub:panel:")     # transient evidence, never in a documen
 READER_NAME = "camelot-stream"
 
 _QUERIES = Path(__file__).resolve().parents[3] / "vocab" / "queries"
+OBSERVATIONS_RQ = _QUERIES / "reading-observations.rq"
 DISAGREEMENTS_RQ = _QUERIES / "reading-disagreements.rq"
 COUNTS_RQ = _QUERIES / "reading-panel-counts.rq"
 
@@ -281,8 +282,10 @@ def _reader_version() -> str | None:
 
 
 def derive(graph: Graph, evidence: Graph) -> Graph:
-    """The panel's triples for these facts. Engine glue: both decisions are the queries'."""
-    return (interpret.run(DISAGREEMENTS_RQ, graph, evidence)
+    """The panel's triples for these facts. Engine glue: every decision is the queries', and the
+    observations between them are dropped here."""
+    observations = interpret.run(OBSERVATIONS_RQ, graph, evidence)
+    return (interpret.run(DISAGREEMENTS_RQ, observations, evidence)
             + interpret.run(COUNTS_RQ, evidence))
 
 

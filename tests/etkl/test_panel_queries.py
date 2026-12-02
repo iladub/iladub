@@ -324,6 +324,24 @@ def test_two_iladub_tables_are_judged_apart(simple):
         (URIRef(f"{T0}/c0"), cell("c1"), frozenset({"table1-e1_1"}))}
 
 
+def test_a_block_in_two_tables_mints_one_flag_per_table(simple):
+    _, graph, cells = simple
+    g, table, other = _copy(graph), URIRef(f"{DOC}#table1"), URIRef(f"{DOC}#other")
+    for c in list(g.objects(table, TAB.hasCell)):
+        if (c, TAB.atRow, None) in g:
+            g.add((other, TAB.hasCell, c))
+    out = _derive(g, cells, _planted(mirror(graph, 0, cells), _swap(1)))
+    assert all(len(set(out.objects(f, TAB.contestedIn))) == 1 for f in _flags(out))
+    for kind in (TAB.SplitDisagreement, TAB.JoinDisagreement):
+        assert sorted(out.value(f, TAB.contestedIn) for f in _flags(out, kind)) == [
+            other, other, table, table]
+    # The label votes in table1 alone: its c0 split holds it, the other table's does not.
+    assert {frozenset(x for p in _parts(out, f) for x in p[2])
+            for f in _flags(out, TAB.SplitDisagreement) if _blocks(out, {f}) == {"table1-c0"}} == {
+        frozenset({"table1-lc0", "table1-e1_0", "table1-e2_0", "table1-e3_0"}),
+        frozenset({"table1-e1_0", "table1-e2_0", "table1-e3_0"})}
+
+
 def test_a_data_grids_cells_vote(simple):
     _, graph, cells = simple
     g, table = _copy(graph), URIRef(f"{DOC}#table1")
