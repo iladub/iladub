@@ -526,3 +526,9 @@ and R88 propagated wrong. The index tells you *whether* to read; the detail file
 | R355 | open | **The `urn:iladub:unlocode:` row-IRI scheme is ours and provisional**: UNECE publishes no IRIs, so nothing external names the rows we ground to. See [[R352]]. |
 | R356 | open | **Pass 2 promotes only the flagged group's caption-derived candidates**: a same-text candidate elsewhere (a cell reading `GERALDTON`) stays proposed, so "no label both grounded and unreviewed" holds on the fixture and CBH but not in general. |
 | R357 | open | **Cascade arms 1 and 2 can assert a NAME for a flagged caption group with no values**, so pass 2 promotes nothing; unreachable on today's corpus. See [[R356]]. |
+| R358 | open | **ons p7 and p8: Year and Month are two columns on the page and iladub asserts one.** Two splits of the reader panel's seven name it; p8 also holds `2024 Dec` as one cell. |
+| R359 | open | **arxiv p10: a table is asserted over a bibliography entry** (`p10#ttable13`). One split and one join of the reader panel's seven name it. |
+| R360 | open | **arxiv p3 gets no panel for one missing glyph** (2,106 of 2,107). It holds no asserted cell today, so it costs nothing until one is asserted there. |
+| R361 | open | **camelot merges asserted cells, and they leave the comparison**: 565 counted on the panel records, 465 of them on fed (spec § 14.2 counted 818 and 737 page-wide). They may hide real disagreement. |
+| R362 | open | **LiteParse was never measured as a panel reader** (owner, 2026-12-02): unknown whether its text items are characters, words or lines. |
+| R363 | open | **`test_every_idle_shape_is_registered` is red on `tab:StackedGridsShape`**: `body_terms` reads a term out of a SPARQL comment (`tab-shapes.ttl:719`). |

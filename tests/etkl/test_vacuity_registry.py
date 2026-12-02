@@ -327,10 +327,12 @@ def _runnable(sg, select):
 
 @pytest.fixture(scope="module")
 def corpus_graphs():
-    """The 7 corpus documents, compiled once and subclass-closed. ~5.5 minutes.
+    """The 7 corpus documents, compiled once and subclass-closed. 17 minutes (measured 2026-12-02,
+    the reader panel running). The corpus tests need the `panel` extra: without it no panel triple
+    is emitted and the panel's shapes are idle.
 
     `-m corpus` because of exactly that cost: the plan is explicit that the fast suite must
-    not grow a five-minute dependency. Placed beside `test_membrane.py` rather than
+    not grow a dependency on it. Placed beside `test_membrane.py` rather than
     `test_membrane_equiv.py` because the latter skips wholesale without `pyrudof`, which is
     not a core dependency — and the default install is the side that must run this guard.
     """
@@ -589,7 +591,7 @@ def test_o2_the_guard_catches_r87_itself():
     furnishing removed, the guard would have let R87 through again.
 
     Offline and fast: the criterion is a pure function of (graph, shapes), so O2 does not
-    need five minutes of PDF compiling to be pinned.
+    need the corpus compile (17 minutes) to be pinned.
     """
     sg = shapes_graph()
     furnished, _ = _furnished_graph()
