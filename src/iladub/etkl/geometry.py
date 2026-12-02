@@ -304,7 +304,8 @@ def _row_dividers(ink: list[Char], xs: list[float]) -> list[float]:
     return out
 
 
-def rule_aware_lines(chars: list[Char], rule_xs: list[float], y_tol: float | None = None) -> list[Line]:
+def rule_aware_lines(chars: list[Char], rule_xs: list[float], y_tol: float | None = None, *,
+                     page: int) -> list[Line]:
     """Re-group characters into cells by ruled columns: rows by vertical proximity (as text_lines),
     then within each row a cell per rule-column (char CENTER within [rule_xs[i], rule_xs[i+1]]),
     over the boundaries `_row_dividers` keeps for that row -- a boundary cutting through the row's
@@ -313,7 +314,8 @@ def rule_aware_lines(chars: list[Char], rule_xs: list[float], y_tol: float | Non
     glyphs (see `_cell_text`) and the bbox is taken from non-space glyphs. Chars outside all rule
     columns are dropped (they lie beyond the table's outer rules). Deterministic containment
     assignment — no tuned constant. This splits a pdfplumber-merged blob at the author's exact
-    boundaries."""
+    boundaries. `page` is required: every Word built here is stamped with it, because `Word.page`
+    defaults to 0 and a defaulted page reaches the graph as `tab:onPage` (spec § 13, M7)."""
     if not chars or len(rule_xs) < 2:
         return []
     xs = sorted(rule_xs)
@@ -355,7 +357,7 @@ def rule_aware_lines(chars: list[Char], rule_xs: list[float], y_tol: float | Non
             # ink it does not have.
             ink = [c for c in gl if c.text.strip()]
             words.append(Word(text, min(c.x0 for c in ink), max(c.x1 for c in ink),
-                              min(c.top for c in ink), max(c.bottom for c in ink)))
+                              min(c.top for c in ink), max(c.bottom for c in ink), page))
         if words:
             lines.append(Line(tuple(words), min(w.top for w in words), max(w.bottom for w in words)))
     return sorted(lines, key=lambda ln: ln.top)
@@ -497,7 +499,8 @@ def weld_hrule_boxes(relines: list[Line], hrules: Sequence[HRule],
                 ws = sorted(cols[col], key=lambda w: (w.top, w.x0))
                 words.append(Word(" ".join(w.text for w in ws),
                                   min(w.x0 for w in ws), max(w.x1 for w in ws),
-                                  min(w.top for w in ws), max(w.bottom for w in ws)))
+                                  min(w.top for w in ws), max(w.bottom for w in ws),
+                                  ws[0].page))
             out.append(Line(tuple(sorted(words, key=lambda w: w.x0)),
                             min(ln.top for ln in group),
                             max(ln.bottom for ln in group)))

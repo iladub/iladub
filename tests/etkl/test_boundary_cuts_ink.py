@@ -31,7 +31,7 @@ def test_a_boundary_inside_a_text_run_does_not_divide_it():
     """The R154 shred, minimally. Two boundaries fall INSIDE the run's glyph boxes; neither may
     cut it, so the run stays one cell."""
     chars = _glyphs("Zscores", 100.0)                      # ink spans 100.0 .. 128.0
-    lines = rule_aware_lines(chars, [90.0, 110.0, 118.0, 140.0])
+    lines = rule_aware_lines(chars, [90.0, 110.0, 118.0, 140.0], page=0)
     assert [w.text for w in lines[0].words] == ["Zscores"]
 
 
@@ -40,7 +40,7 @@ def test_a_boundary_in_a_genuine_gutter_still_divides():
     it divides exactly as before. Without this the fix is word-atomicity, which is measured to
     collapse the column grid."""
     chars = _glyphs("AB", 100.0) + _glyphs("CD", 140.0)    # 100..108 gutter 108..140 140..148
-    lines = rule_aware_lines(chars, [90.0, 120.0, 160.0])
+    lines = rule_aware_lines(chars, [90.0, 120.0, 160.0], page=0)
     assert [w.text for w in lines[0].words] == ["AB", "CD"]
 
 
@@ -50,7 +50,7 @@ def test_the_decision_is_row_local():
     document, which is precisely what the failed global variant did."""
     banner = _glyphs("SPANNING", 100.0, top=10.0)          # 100..132, the boundary at 120 cuts it
     data = _glyphs("AB", 100.0, top=30.0) + _glyphs("CD", 140.0, top=30.0)
-    lines = rule_aware_lines(banner + data, [90.0, 120.0, 160.0])
+    lines = rule_aware_lines(banner + data, [90.0, 120.0, 160.0], page=0)
     assert [w.text for w in lines[0].words] == ["SPANNING"]
     assert [w.text for w in lines[1].words] == ["AB", "CD"]
 
@@ -61,5 +61,5 @@ def test_ink_flush_against_the_boundary_is_a_chop_not_a_cell():
     predicate must still call it a chop. `_within`'s docstring: ink that REACHES a boundary was
     not laid out in that cell."""
     chars = _glyphs("EF", 100.0) + _glyphs("GH", 108.03)   # left ink ends 0.03pt PAST x=108
-    lines = rule_aware_lines(chars, [90.0, 108.0, 160.0])
+    lines = rule_aware_lines(chars, [90.0, 108.0, 160.0], page=0)
     assert [w.text for w in lines[0].words] == ["EFGH"]

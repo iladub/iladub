@@ -19,7 +19,7 @@ def _c(t, x0, x1, top=10.0):
 
 
 def _texts(chars, rules=None):
-    lines = rule_aware_lines(chars, rules or RULES)
+    lines = rule_aware_lines(chars, rules or RULES, page=0)
     return [[w.text for w in ln.words] for ln in lines]
 
 
@@ -65,7 +65,7 @@ def test_a_large_gap_with_no_space_glyph_does_not_split():
 
 def test_word_bbox_excludes_leading_padding():
     # The Word must report the ink extent of its NON-space glyphs, not the padding's.
-    lines = rule_aware_lines(_padding() + _number_glyphs(), RULES)
+    lines = rule_aware_lines(_padding() + _number_glyphs(), RULES, page=0)
     w = lines[0].words[0]
     assert w.x0 == 811.6
     assert w.x1 == 827.5

@@ -189,7 +189,11 @@ def _build_ruled_band(sub, sub_rules, sub_hrules, page_chars, section_repair=Fal
     # post-refinement site below is NOT changed: it refused nothing in the spec's census (§ 8.2).
     from .fusion import fusion_witness
     _word_cols = _word_column_count(sub)
-    relines = rule_aware_lines(band_chars, xs) if len(xs) >= 2 else []
+    # The page the band's ink is on: its own words carry it (`extract_words` stamps every Word).
+    # Passed, never defaulted -- a defaulted 0 put pages 1+ of graincorp-stem on page 0 in the
+    # graph (reader-panel spec § 13, M7).
+    page = sub.lines[0].words[0].page
+    relines = rule_aware_lines(band_chars, xs, page=page) if len(xs) >= 2 else []
     if relines:
         from .geometry import weld_hrule_boxes
         # Loop Q Task 4 — the WELD half of the §4.0 repair ("peel leading non-grid strips
@@ -267,7 +271,7 @@ def _build_ruled_band(sub, sub_rules, sub_hrules, page_chars, section_repair=Fal
     # the band's own word structure, because re-bucketing on that can still only fuse.
     if _word_cols is not None and len(col_xs) - 1 < _word_cols:
         return band
-    relines2 = rule_aware_lines(band_chars, col_xs)
+    relines2 = rule_aware_lines(band_chars, col_xs, page=page)
     if not relines2:
         return band
     return Band(tuple(relines2), sub.top, sub.bottom, sub_rules, sub_hrules, tuple(col_xs),

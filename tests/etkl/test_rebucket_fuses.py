@@ -101,7 +101,7 @@ def _formed_cells(sub, sub_rules, chars):
     from iladub.etkl.geometry import rule_aware_lines
     xs = sorted({round(r.x, 2) for r in sub_rules})
     band_chars = [c for c in chars if c.top >= sub.top - 0.5 and c.bottom <= sub.bottom + 0.5]
-    return [[w.text for w in ln.words] for ln in rule_aware_lines(band_chars, xs)]
+    return [[w.text for w in ln.words] for ln in rule_aware_lines(band_chars, xs, page=0)]
 
 
 def _assert_refused_to_the_word_band(band, sub):
@@ -168,7 +168,7 @@ def test_u4c_a_weld_that_joins_an_edge_cell_to_the_last_column_keeps_the_refusal
     assert len(sub_hrules) >= 2, "the leading hrule box must reach the band, or nothing is welded"
     xs = sorted({round(r.x, 2) for r in sub_rules})
     band_chars = [c for c in chars if c.top >= sub.top - 0.5 and c.bottom <= sub.bottom + 0.5]
-    rel = rule_aware_lines(band_chars, xs)
+    rel = rule_aware_lines(band_chars, xs, page=0)
     assert [w.text for w in rel[0].words] == ["PORT", "MAIN WHEAT", "TOTAL"], \
         "the re-bucket alone must form no fused header cell, or U4c does not isolate the weld"
     band = _build_ruled_band(sub, sub_rules, sub_hrules, chars)
