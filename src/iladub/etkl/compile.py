@@ -864,7 +864,12 @@ _TAB_SHAPE_FILES = ("tab-shapes.ttl", "tab-physical-shapes.ttl")
 #
 # The file is self-sufficient: it declares its own `dec:escPrefixes` (`escalation-shapes.ttl:12`)
 # for the `sh:sparql` body, so it needs no companion edit here.
-_DEC_SHAPE_FILES = ("dec-shapes.ttl", "iladub-shapes.ttl", "escalation-shapes.ttl")
+#
+# `reading-panel-shapes.ttl` judges the reader panel's flags and page records. It is on this leg
+# because this leg always runs: `document._legs_for_document` gates the tab leg, and its gate is
+# untouched (spec 2026-11-30-reader-panel § 15.2 item 11). Its shapes target panel classes only.
+_DEC_SHAPE_FILES = ("dec-shapes.ttl", "iladub-shapes.ttl", "escalation-shapes.ttl",
+                    "reading-panel-shapes.ttl")
 
 
 def _build_membrane():

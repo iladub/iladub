@@ -68,8 +68,11 @@ def test_the_membrane_carries_every_shape_file_in_its_leg():
     # exact-equality pin is for, and it caught this change on the fast suite before anything
     # else did. The loop above independently confirms the file's shapes are actually IN the
     # leg, so this line records a deliberate membrane change rather than admitting one.
+    #
+    # `reading-panel-shapes.ttl` joined it for the reader panel: its flags need a leg that always
+    # runs, and the tab leg is gated (spec 2026-11-30-reader-panel § 15.2 item 11).
     assert m._DEC_SHAPE_FILES == ("dec-shapes.ttl", "iladub-shapes.ttl",
-                                  "escalation-shapes.ttl")
+                                  "escalation-shapes.ttl", "reading-panel-shapes.ttl")
     assert not hasattr(m, "_DEC_ENGINE"), (
         "the capability pin is gone (R88): the decision leg must run on the process engine, "
         "not on a hard-coded one")

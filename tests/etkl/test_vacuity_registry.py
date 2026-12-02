@@ -108,6 +108,17 @@ VACUITY_REGISTRY = {
     TAB.BaseFactShape: (
         "corpus does not exercise it — measured 0 focus nodes on all 7 documents. RESIDUE: "
         "corpus gap or dead shape, not adjudicated here."),
+    # THE READER PANEL'S EIGHT SHAPES, registered 2026-12-02 as LIVE-ONLY-AFTER, a sequencing fact
+    # and not an adjudication: the vocabulary and the membrane ship before the call that mints the
+    # triples (panel plan 2026-12-02, Task 4 before Task 5), so no compiled graph can hold one yet.
+    # Their liveness is proven on F1's derived graph in tests/etkl/test_panel_shapes.py. When Task 5
+    # calls `panel.run_panel`, `test_no_registered_shape_has_gone_live` names the rows to delete.
+    **{TAB[name]: (
+        "LIVE-ONLY-AFTER `compile_document` calls the reader panel. Measured 2026-12-02: 0 focus "
+        "nodes on all 7 documents, because nothing in src/ calls `panel.run_panel` yet.")
+       for name in ("ReadingDisagreementShape", "SplitDisagreementShape", "JoinDisagreementShape",
+                    "DisagreementNotGroundedShape", "DisagreementNotCandidateShape",
+                    "ReadingPartShape", "PanelRecordShape", "PanelRecordOutcomeShape")},
     # DELETED 2026-08-31 (R45 loop): TAB.LicenceRefusalShape. It was registered idle with the
     # adjudication "who-wfa DOES refuse a licence, on pair (1,2), but the graph FACT is withheld
     # because the edge names two table URIs and one of those regions asserted no table" — and a
