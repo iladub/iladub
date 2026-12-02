@@ -62,6 +62,15 @@ demo = [
     "ipykernel>=6",
     "jupyterlab>=4",
 ]
+panel = [
+    # The reader panel (camelot, an independent second reader of tables). Exact pins: the
+    # baseline is a byte-compared artifact, so a drifting reader would move it silently.
+    "camelot-py==2.2.0",
+    "playa-pdf==1.1.0",
+    # Pinned for OCR, not for camelot: camelot pulls an unpinned headless OpenCV (5.1.0.95), which
+    # changes rapidocr's reading of apple and cbh p0 (plans/2026-12-02-reader-panel.md M11).
+    "opencv-python-headless==5.0.0.93",
+]
 ocr = [
     "rapidocr>=1.4",
     "onnxruntime>=1.17",

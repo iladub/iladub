@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tomllib
+from importlib import metadata
 import sys
 from pathlib import Path
 
@@ -18,6 +20,37 @@ REPO = Path(__file__).resolve().parents[1]
 BASELINE = REPO / "tests" / "corpus-baseline"
 sys.path.insert(0, str(REPO / "scripts"))
 import corpus_baseline  # noqa: E402
+
+PANEL = ["camelot-py==2.2.0", "playa-pdf==1.1.0", "opencv-python-headless==5.0.0.93"]
+
+
+def test_the_panel_extra_pins_exactly():
+    extras = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["optional-dependencies"]
+    assert extras["panel"] == PANEL
+    assert {"camelot-py", "playa-pdf", "opencv-python-headless"} <= set(corpus_baseline.DISTRIBUTIONS)
+
+
+def test_regenerate_refuses_without_camelot(monkeypatch, capsys):
+    real = metadata.version
+
+    def version(name):
+        if name == "camelot-py":
+            raise metadata.PackageNotFoundError(name)
+        return real(name)
+
+    monkeypatch.setattr(corpus_baseline.metadata, "version", version)
+    assert any("camelot-py" in line for line in corpus_baseline._refusals())
+    # regenerate and verify share _refusals(): both stop before any compile.
+    assert corpus_baseline.regenerate() == 2
+    assert corpus_baseline.verify() == 2
+    assert "camelot-py" in capsys.readouterr().err
+
+
+def test_ci_installs_the_panel_extra():
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    job = ci.split("\n  test:", 1)[1].split("\n  substrate", 1)[0] if "\n  substrate" in ci else ci
+    installs = [ln for ln in job.splitlines() if "pip install -e" in ln]
+    assert installs and "panel" in installs[0]
 
 
 def test_the_baseline_was_regenerated_from_this_tree():
