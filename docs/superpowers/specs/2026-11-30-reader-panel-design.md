@@ -5,8 +5,8 @@ independent readers whose disagreement flags a cell for the oracles.
 
 **Doc impact:** none — design draft; nothing reaches the site until a release.
 
-**Status:** DRAFT. Written in a fresh session, inside the originating floor. Every claim about
-existing code carries its measurement; § 9 lists what is still to MEASURE before the plan.
+**Status:** DRAFT, folded 2026-12-02. §§ 1–9 are the settled design. §§ 10–14 are its evidence and
+rulings, cited from here and not amended; where a question there conflicts with §§ 1–9, §§ 1–9 win.
 
 Author: François Rosselet. Licence: CC-BY-4.0.
 
@@ -45,20 +45,19 @@ untracked, n = 4 pages, 1,368 truth cells):
 
 **Goals**
 
-1. Within the compile, run each panel reader on every page that holds a table iladub has asserted.
-2. Join each reader's cells to iladub's cells by **glyph identity on the page** (the shared text
-   layer), never by header text.
-3. For each iladub cell, decide per reader whether that reader **groups it the same way**: the same
-   column-mates and the same row-mates, among cells both readers hold.
-4. Record each disagreement in the graph as a **proposition**: which reader, which cell, which kind
-   (column or row), and which cells it groups differently.
-5. Route each flag to the oracles that can dispose it. Where one rules against iladub's reading,
-   that ruling is a `dec:DecisionHolon`, and only that ruling withdraws iladub's assertion.
+1. Within the compile, run the panel reader on every page that holds a table iladub has asserted.
+2. Join the reader's cells to iladub's asserted cells by **glyph identity on the page**, never by
+   header text.
+3. For each asserted column and row, decide whether the reader **groups its cells the same way**.
+4. Record each **contested block** in the graph as a **proposition**: which reader, which column or
+   row, and how the reader splits or joins it (§ 14.6).
+5. Leave every flag open. Nothing is withdrawn in this loop (§ 14.6).
 
 **Non-goals**
 
-- No new reader beyond **pdfplumber's table finder and camelot-stream** (owner ruling, 2026-11-30:
-  MIT readers only). docling, marker, pymupdf4llm and camelot-lattice stay out.
+- No reader but **camelot-stream** (§ 14.6). pdfplumber (both strategies), docling, marker,
+  pymupdf4llm and camelot-lattice stay out.
+- No disposal. The withdraw-only ruling of § 10.1 stands for the loop that has an oracle to use it.
 - No JEPA (loop B).
 - No voting, no consensus value, no reader weights.
 - No new oracle. A flag no existing oracle can dispose stays an **open flag**: recorded, counted,
@@ -76,13 +75,11 @@ untracked, n = 4 pages, 1,368 truth cells):
 
 ## 3. Constraints
 
-- **Licences.** The code is Apache-2.0. The readers must be MIT/BSD/Apache, *including their
-  transitive dependencies*: camelot-lattice pulls in Ghostscript (AGPL) and PyPI `ghostscript`
-  (GPL-3.0+), which is why lattice is excluded. The installed set goes in a new optional extra
-  (`panel`), never in `dependencies`. **MEASURE** camelot-stream's transitive closure (§ 9 M2).
+- **Licences.** The code is Apache-2.0. The panel's closure is in a new optional extra (`panel`),
+  never in `dependencies`, under the rule of § 12.1.
 - **Corpus baseline.** `src/` and `pyproject.toml` are compile inputs, so the PR carries a
-  regenerated `tests/corpus-baseline/` (CLAUDE.md § Corpus baseline). The regenerate runs **with**
-  the `panel` extra installed, and `inputs.json` records the reader versions.
+  regenerated `tests/corpus-baseline/` (CLAUDE.md § Corpus baseline). The regenerate refuses to run
+  without the `panel` extra, and `inputs.json` records the reader versions (§ 10.1).
 - **CI.** CI never sees the corpus. Unit tests run on synthetic PDFs built with reportlab (as the
   `demo` extra already does). Tests needing camelot use `importorskip`, and the CI install line
   gains the extra so they don't skip into a phantom green (the trap recorded in `pyproject.toml`'s
@@ -92,7 +89,7 @@ untracked, n = 4 pages, 1,368 truth cells):
 
 ## 4. Approaches (decided 2026-11-30)
 
-1. **Compare grouping, joined by glyph identity. CHOSEN by the owner.** All three readers read the
+1. **Compare grouping, joined by glyph identity. CHOSEN by the owner.** Both readers read the
    same text layer, so every value has an exact page position. That position is the join key, with
    no text to normalise. Each reader induces a partition of the shared glyphs into columns and
    rows, and a disagreement is a different partition. Header cells are glyphs too, so "which header
@@ -114,96 +111,79 @@ measuring tool beside the compile (rejected: a measurement, not a capability; "a
 
 | part | class | why |
 |---|---|---|
-| running a reader on a page; reading its cell grid and each cell's glyphs | PROCEDURAL | raw extraction, source → typed facts; the same class `geometry.py` names |
-| glyph identity (§ 5.2) | PROCEDURAL | exact equality on what the text layer reports; no tolerance (if M1 refutes exact equality, the design stops; see § 9) |
-| "does reader R group cell c as iladub does?" | AXIOM, SPARQL `SELECT`/`CONSTRUCT`, open world | derived only from present co-membership evidence; holon-scoped `NOT EXISTS` over the cells both hold |
-| the flag's shape | AXIOM, SHACL | a flag has exactly one reader, one cell and one kind, and is never a `GroundedNode` |
-| disposal | the existing oracles' own classes | O1 is AXIOM; O2 is PROCEDURAL; the round-trip/tiling oracles are what they are today |
+| running the reader; its grid, and each cell's glyphs by its own rule | PROCEDURAL | raw extraction, source → typed facts |
+| the glyph bijection, and the exact re-derivation of an asserted cell's glyphs (§ 5.2) | PROCEDURAL | decidable exact computation; no tolerance, and incompleteness or inequality refuses |
+| "does the reader split or join this block?" | AXIOM, SPARQL, open world | derived only from present co-membership; closed only within one (iladub table, reader table) pair |
+| the flag's shape | AXIOM, SHACL | one reader, one block, one kind; never a `GroundedNode` |
 
 There is no NEURAL part, so there's no new worker and no oracle owed.
 
 ### 5.2 The join: glyph identity
 
-- A **glyph** is a character the text layer reports, identified by (page, the character, and its
-  exact `x0, top, x1, bottom` as the PDF library reports them). iladub, pdfplumber and camelot all
-  read via pdfminer.six, so the same glyph should carry the same numbers. **That is a proposition,
-  and M1 tests it first.**
-- A reader **holds** cell c' if c' is a cell in its output. c' **covers** a glyph if the reader
-  assigns that glyph to c' (the reader's own text assignment, not a geometric containment test of
-  ours).
-- iladub cell c and reader cell c' **correspond** if they cover at least one common glyph. One
-  iladub cell can correspond to several reader cells (the reader split it) or share one with
-  another iladub cell (the reader merged them). Both are recorded as `split`/`merged` facts, and
-  neither is a grouping disagreement by itself.
+- **Reader side:** the complete mutual-nearest same-character bijection of § 11.1. A page where it
+  is incomplete gets no panel. A reader cell covers the glyphs of the textlines camelot places in it
+  (§ 11.2).
+- **iladub side:** an asserted cell covers the page's non-whitespace glyphs whose centre lies in its
+  `tab:hasBBox` (closed), **only if** their character multiset equals its text, `tab:unshownText`
+  standing in where the text was emptied (§ 13.1; multiset per § 14). A cell that fails, or shares a
+  glyph with another asserted cell, is refused.
+- **"No panel" is recorded**, per page or per cell, and is never agreement.
+- **Correspondence:** iladub cell c and reader cell c' correspond if they share a glyph. The
+  **shared cells** are the one-to-one correspondences. A cell in any other correspondence is
+  recorded as `split` or `merged` and leaves the comparison: it is not a grouping disagreement.
 
-### 5.3 The comparison: same column-mates, same row-mates
+### 5.3 The comparison: contested blocks
 
-For iladub's table T and reader R, restricted to the cells of T that have a corresponding cell in
-R (the **shared cells**):
-
-- iladub's column partition of the shared cells is from `tab:` (cells sharing a `GridColumn`); R's
-  is from its own column index.
-- **Column disagreement on c:** there is a shared cell d such that iladub puts c and d in one
-  column and R puts them in different columns, or the reverse. Rows are the same, with row
-  partitions.
-- The flag names c, R, the kind, and **the witnesses** (the cells d). The witnesses make the flag
-  checkable by a human and by the oracle.
-
-A cell R doesn't hold casts no vote, and absence never creates a flag (open world, § 7). So CBH's
-dropped bands produce no flags, and also no confirmations.
+- iladub's blocks are asserted: an entry cell's `tab:atColumn` and `tab:atRow`; a label cell's
+  block is the single column or row its `tab:HeaderNode` covers (§ 14.4). A label covering several
+  belongs to none.
+- The comparison is within one (iladub table, reader table) pair, over shared cells, for columns and
+  rows separately.
+- A block is **contested** if its shared cells fall in two or more reader blocks (*split*), or if
+  one reader block holds shared cells of two or more iladub blocks (*joined*). The flag does not say
+  which cell moved, because that would be a vote (§ 14.1).
+- A cell the reader does not hold casts no vote, and absence never creates a flag.
+- **Blind spot:** a permutation of whole blocks is the same partition and raises nothing (§ 14.1).
 
 ### 5.4 The flag in the graph
 
 - A new class `tab:ReadingDisagreement` (name to settle in the plan), a proposition at the membrane.
-  It carries `prov:wasAttributedTo` the reader agent (name + version), the cell, the kind, the
-  witnesses, and `prov:wasDerivedFrom` the page.
-- SHACL: no `tab:ReadingDisagreement` is a `iladub:GroundedNode`. Its existence changes no
+  It carries `prov:wasAttributedTo` the reader agent (name + version), the kind (column or row), the
+  contested asserted block or blocks, **the parts** (which cells the reader puts together), and
+  `prov:wasDerivedFrom` the page.
+- SHACL: no `tab:ReadingDisagreement` is an `iladub:GroundedNode`, and its existence changes no
   `tab:` assertion.
-- Agreement is **not** stored per cell. It is a count, derived on demand, never a label (it would
-  otherwise be a stored projection, which `risk:` already forbids by the same reasoning).
+- Agreement is **not** stored. It is a count, derived on demand.
 
-### 5.5 Routing and disposal
+### 5.5 Disposal
 
-| flag on | oracle | if the oracle rules against iladub | if it rules for iladub, or abstains |
-|---|---|---|---|
-| a band / section-caption cell C already resolved | O1 (sibling isomorphism), O2 (UN/LOCODE) | a `dec:DecisionHolon` supersedes C's resolution | flag stays, linked to the decision that upheld iladub |
-| a body or header cell in a grid with a round-trip recipe | `oracle.round_trip` (`src/iladub/etkl/oracle.py:64`) | **MEASURE M5** whether round-trip can rule on a single cell's column; if not, it can't dispose | open flag |
-| anything else | none | — | **open flag**, counted |
-
-Withdrawing an assertion is a superseding `dec:DecisionHolon`, the same mechanism loop B used for a
-superseded firing (`specs/2026-10-29-a-superseded-firing-disposed-by-truth-design.md`). It never
-deletes a triple.
-
-**This table is the honest weak point.** 06 shows the panel can point. Whether the repo's existing
-oracles can rule on most of what it points at is unknown until M5. If most flags stay open, the
-loop still ships its capability: a counted, attributed list of where reading is contested, which
-is what B will join. But the open-flag count becomes the next loop's target: *the oracle is the
-thing to build*.
+None in this loop (§ 14.6): no flag on the corpus has an oracle that can rule on it (§ 14.3). Every
+flag is an **open flag**, counted and attributed. The open flags name the next oracle to build.
 
 ## 6. Oracles that falsify the build
 
-- **F1, planted column swap.** Build a synthetic PDF, then plant in one reader's grid a swap of two
-  column indices over k rows. Exactly the swapped cells are flagged `column`, with each other as
-  witnesses. Restore, and the flag count returns to baseline. (06 § 4's falsification, at the
-  compile.)
-- **F2, planted row shift.** The same for a row shift. `row` flags on exactly the shifted cells.
-- **F3, a dropped band is silent.** Delete a band cell from a reader's grid: no flag, no
-  confirmation.
-- **F4, the corpus count against 06.** On the four 06 pages, every panel flag that 06's
-  header-anchored scorer marks as a real reader error (camelot-stream cbh 8 H_COL_ERROR, § 0.4) is
-  flagged. **A proposition:** the two instruments differ, so a miss is a measurement to explain, not
-  a test to loosen.
+- **F1, planted column swap.** Swap two column indices over k of n rows in the reader's grid
+  (0 < k < n, both columns otherwise agreeing): exactly those two columns are contested, and each
+  flag's parts separate the swapped cells from the rest. Restore, and the flags are gone. With
+  k = n, no flag: that is § 5.3's blind spot, pinned as such.
+- **F2, planted row shift.** Move one column's cells down a row over k rows: exactly the rows
+  concerned are contested.
+- **F3, a dropped band is silent.** Delete a band cell from the reader's grid: no flag.
+- **F4, the corpus.** The seven camelot blocks of § 14.2 and no others. A different set is a
+  measurement to explain, not a test to loosen.
 - **F5, extra absent ⇒ bytes unchanged.** Compile the corpus without `panel` installed:
   `corpus_baseline.py verify` byte-equal against the *pre-loop* baseline.
-- **F6, no flag withdraws.** Every withdrawn assertion has a superseding `dec:DecisionHolon` whose
-  `prov:used` includes an oracle verdict, by SHACL.
+- **F6, no flag withdraws.** The graph with the panel, minus the panel's own triples, is isomorphic
+  to the graph without it, for every baseline document.
+- **F7, refusal is not agreement.** Perturb one glyph's character so the bijection is incomplete:
+  the page is recorded as no panel, and no flag or agreement is derived from it.
 
 Each task's report carries a FALSIFICATION block (CLAUDE.md § Plan authoring, rule 4).
 
 ## 7. What is NOT done
 
-- No JEPA, docling, marker, pymupdf4llm or camelot-lattice reader.
-- No new oracle; open flags stay open.
+- No JEPA, pdfplumber, docling, marker, pymupdf4llm or camelot-lattice reader.
+- No new oracle and no disposal; open flags stay open. No fix for the iladub errors § 14.2 found.
 - No consensus value, vote or confidence from agreement.
 - No promotion of the 06 ag-truth to `tests/ground-truth/` (the owner's call; it changes the
   baseline).
@@ -215,25 +195,16 @@ Each task's report carries a FALSIFICATION block (CLAUDE.md § Plan authoring, r
 - Class and property names (§ 5.4), checked against `tab.ttl`'s existing vocabulary.
 - How a reader's output becomes facts (an evidence graph per reader, as `geometry.py` does for
   ink), provided the comparison itself is SPARQL.
-- The hook point in `compile.py` (`region_unshown` is called there; MEASURE the right seam).
 
-## 9. MEASURE before the plan (each can stop the loop)
+## 9. MEASURE before the plan
 
-- **M1, glyph identity holds.** On the four 06 pages, the fraction of each reader's cell glyphs
-  that match an iladub glyph exactly on (char, x0, top, x1, bottom). Under 100% means the readers
-  don't share coordinates, and approach 1 needs a different join. **Stop and return to the owner;
-  do not add a tolerance.** camelot-stream reports text per cell, not per glyph: measure whether its
-  `Cell` objects expose the underlying `LTChar`s; if not, M1 fails for camelot by construction.
-- **M2, licences.** The full transitive closure of `camelot-py` (stream only) and of pdfplumber's
-  table finder (already a dependency of `etkl`). Any copyleft dependency stops that reader.
-- **M3, the flag count on the corpus.** Flags per document across all 11 baseline documents, by
-  reader and kind. If the count is in the thousands, the flags are noise and the design is wrong.
-- **M4, independence from iladub.** iladub reads pdfplumber's chars, and the pdfplumber reader runs
-  pdfplumber's table finder on the same chars. Measure whether iladub ↔ pdfplumber flags are
-  near-zero everywhere. If they are, that reader is not independent of iladub and adds nothing.
-  06 found pdfplumber-lines ≡ camelot-lattice on cbh (J 1.0).
-- **M5, which flags can be disposed.** Of M3's flags, how many fall in a row of § 5.5 that has an
-  oracle able to rule on that one cell.
+M1–M7 are measured (§§ 11–14). What remains:
+
+- **M8, the hook seam:** a post-emission point over the asserted graph, reached once per document
+  (§ 12.2 rules out `region_unshown`'s).
+- **M9, existing names:** what `tab.ttl` already offers for § 5.4's class and properties.
+- **M10, cost:** the panel's time per document. SPARQL over cells needs a size-bearing test
+  (graincorp-stem holds 2,203 cells).
 
 ## 10. Builder check (2026-11-30): six open questions, not yet folded into §§ 5–6
 
@@ -489,3 +460,10 @@ when its node covers exactly one; a spanning header votes in none.
 "MISSED" errors, i.e. iladub grouping errors no reader flags (no truth for most documents), so
 this measures precision of pointing and says nothing about recall. Split/merged cells were excluded
 as § 10 item 3 proposes, and 818 camelot merges (737 on fed) may hide real disagreement.
+
+### 14.6 Owner rulings on § 14.5 (2026-12-02, via AskUserQuestion)
+
+1. The flag names the **contested block**.
+2. The panel is **camelot-stream only**; both pdfplumber strategies are dropped.
+3. This loop ships **open flags only**. § 10.1's withdrawal waits for an oracle with a customer.
+4. PR #393 is merged to `main`.
