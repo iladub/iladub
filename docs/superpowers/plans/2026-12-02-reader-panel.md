@@ -14,6 +14,8 @@
 
 **Spec:** docs/superpowers/specs/2026-11-30-reader-panel-design.md. § 15 overrides §§ 5–6 and 9. Written below as "spec § n".
 
+**Approved by the owner 2026-12-02; execution method: subagent-driven.**
+
 Author: François Rosselet. Licence: CC-BY-4.0.
 
 ## Global Constraints
@@ -240,7 +242,7 @@ Constraints: a flag has exactly one axis from {"column", "row"}, one contestedIn
   - Compile each document once per panel state, in one module-scoped fixture.
 - [ ] **Step 3:** Run it alone. A different flag set is a measurement to explain to the owner, not a test to loosen.
 - [ ] **Step 4: Cost.** Report the panel's seconds per document and the dec leg's seconds before and after, on graincorp-stem. No threshold; over 5 s is reported in the PR body.
-- [ ] **Step 5: Residues.** Append a row each for: the ons p7/p8 Year + Month stub conflation; the arxiv p10 table over a bibliography entry; arxiv p3's one missing glyph; the 818 camelot merges. Evidence spec § 14.2. Re-pin tests/test_residue_graph.py's census under a control.
+- [ ] **Step 5: Residues.** Append a row each for: the ons p7/p8 Year + Month stub conflation; the arxiv p10 table over a bibliography entry; arxiv p3's one missing glyph; the 818 camelot merges (evidence spec § 14.2); and LiteParse, never measured as a panel reader (owner, 2026-12-02). That last row closes on one measurement over the eleven documents: whether the § 11.1 join completes on its output, and whether it finds an iladub error camelot misses. Unknown: whether its text items are characters, words or lines (docs/superpowers/2026-11-28-state-of-the-art-scan-handoff.md § 4). Re-pin tests/test_residue_graph.py's census under a control.
 - [ ] **Step 6:** git add everything, then PYTHONPATH=src .venv/bin/python scripts/corpus_baseline.py regenerate. In the diff, each document with a panel page gains exactly its panel triples in graph_triples and a new graph_sha256; every other field is unchanged. Then scripts/corpus_baseline.py verify: all byte-equal.
 - [ ] **Step 7:** Append an execution section to the spec (§ 16: results, deviations). Commit; take #392 out of draft; enable auto-merge; merge only on a green test.
 
